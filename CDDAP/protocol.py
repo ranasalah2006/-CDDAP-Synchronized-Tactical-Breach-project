@@ -1,5 +1,6 @@
 """CDDAP Phase 1:shared binary packet format
-All multi-byte integers use network byte order 
+==
+All multi-byte integers use network byte order (big-endian).
 Header format: Timestamp, SeqNum, Message_Type, Action_Command, Payload_Length.
 """
 
@@ -37,6 +38,10 @@ def current_timestamp_us():
     """Return the current Unix timestamp in microseconds"""
     return time.time_ns() // 1_000
 
+
+VALID_ACTION_COMMANDS = {NO_OP, TEST_ACTION}
+
+
 #function to prepare the message  before sending into bytes
 def pack_message(timestamp, seq_num, msg_type, action_command=NO_OP, payload=b""):
     """Encode one CDDAP packet as header + payload bytes."""
@@ -49,7 +54,12 @@ def pack_message(timestamp, seq_num, msg_type, action_command=NO_OP, payload=b""
 
     if msg_type not in VALID_MESSAGE_TYPES:
         raise ValueError(f"unknown message type: {msg_type}")
-    
+
+    if action_command not in VALID_ACTION_COMMANDS:
+        raise ValueError(
+            f"Unknown action command: {action_command}"
+        )
+
     if not isinstance(action_command, int) or not 0 <= action_command <= 0xFF:
         raise ValueError("action_command must be an unsigned 8-bit integer")
     
@@ -73,9 +83,10 @@ def pack_message(timestamp, seq_num, msg_type, action_command=NO_OP, payload=b""
 #to restore the message from bytes to its original format
 def unpack_message(packet):
     """Validate and decode one CDDAP packet"""
-   
+
     if not isinstance(packet, (bytes, bytearray, memoryview)):
         raise TypeError("packet must be bytes-like")
+
     packet = bytes(packet)
 
     if len(packet) < HEADER_SIZE:
@@ -87,13 +98,17 @@ def unpack_message(packet):
 
     if msg_type not in VALID_MESSAGE_TYPES:
         raise ValueError(f"unknown message type: {msg_type}")
-   
+
+    if action_command not in VALID_ACTION_COMMANDS:
+        raise ValueError(
+            f"unknown action command: {action_command}"
+        )
+
     if payload_len > MAX_PAYLOAD:
         raise ValueError(f"payload length exceeds {MAX_PAYLOAD} bytes")
-   
+
     if len(packet) != HEADER_SIZE + payload_len:
         raise ValueError("packet size does not match Payload_Length")
-
 
     return {
         "timestamp": timestamp,
@@ -103,4 +118,5 @@ def unpack_message(packet):
         "action_command": action_command,
         "payload_length": payload_len,
         "payload": packet[HEADER_SIZE:],
+    
     }
