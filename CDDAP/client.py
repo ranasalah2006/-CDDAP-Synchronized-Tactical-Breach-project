@@ -1,3 +1,4 @@
+
 import socket
 import argparse
 import sys
@@ -12,8 +13,8 @@ SERVER = ("127.0.0.1", 5005)
 
 CLIENT_ID = int(sys.argv[1])
 
-if not 1 <= CLIENT_ID <= 4:
-    parser.error("Client ID must be between 1 and 4")
+if len(sys.argv) != 2:
+    sys.exit("write python client.py <client_id>")
 
 client = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 client.settimeout(3)
