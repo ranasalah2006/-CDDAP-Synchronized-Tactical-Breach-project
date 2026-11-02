@@ -1,0 +1,23 @@
+2026-11-02 01:43:43 | INFO | CDDAP UDP Server started
+2026-11-02 01:43:43 | INFO | Listening on 0.0.0.0:5005
+2026-11-02 01:43:43 | INFO | Maximum supported clients: 4
+2026-11-02 01:43:44 | INFO | INIT received | Client ID: 1 | Seq: 1 | Timestamp: 1793576624357784
+2026-11-02 01:43:44 | INFO | INIT_ACK sent | Address: ('127.0.0.1', 64492) | Seq: 1
+2026-11-02 01:43:44 | INFO | Client registered | ID: 1 | Address: ('127.0.0.1', 64492) | Total: 1/4
+2026-11-02 01:43:44 | INFO | DATA received | Client ID: 1 | Seq: 2 | Timestamp: 1793576624358417 | Payload: b'Hello Server'
+2026-11-02 01:43:44 | INFO | DATA_ACK sent | Address: ('127.0.0.1', 64492) | Seq: 2
+2026-11-02 01:43:44 | INFO | INIT received | Client ID: 2 | Seq: 1 | Timestamp: 1793576624370575
+2026-11-02 01:43:44 | INFO | INIT_ACK sent | Address: ('127.0.0.1', 64493) | Seq: 1
+2026-11-02 01:43:44 | INFO | Client registered | ID: 2 | Address: ('127.0.0.1', 64493) | Total: 2/4
+2026-11-02 01:43:44 | INFO | DATA received | Client ID: 2 | Seq: 2 | Timestamp: 1793576624371617 | Payload: b'Hello Server'
+2026-11-02 01:43:44 | INFO | DATA_ACK sent | Address: ('127.0.0.1', 64493) | Seq: 2
+2026-11-02 01:43:44 | INFO | INIT received | Client ID: 3 | Seq: 1 | Timestamp: 1793576624376979
+2026-11-02 01:43:44 | INFO | INIT_ACK sent | Address: ('127.0.0.1', 64494) | Seq: 1
+2026-11-02 01:43:44 | INFO | Client registered | ID: 3 | Address: ('127.0.0.1', 64494) | Total: 3/4
+2026-11-02 01:43:44 | INFO | DATA received | Client ID: 3 | Seq: 2 | Timestamp: 1793576624377624 | Payload: b'Hello Server'
+2026-11-02 01:43:44 | INFO | DATA_ACK sent | Address: ('127.0.0.1', 64494) | Seq: 2
+2026-11-02 01:43:44 | INFO | INIT received | Client ID: 4 | Seq: 1 | Timestamp: 1793576624383356
+2026-11-02 01:43:44 | INFO | INIT_ACK sent | Address: ('127.0.0.1', 64495) | Seq: 1
+2026-11-02 01:43:44 | INFO | Client registered | ID: 4 | Address: ('127.0.0.1', 64495) | Total: 4/4
+2026-11-02 01:43:44 | INFO | DATA received | Client ID: 4 | Seq: 2 | Timestamp: 1793576624383868 | Payload: b'Hello Server'
+2026-11-02 01:43:44 | INFO | DATA_ACK sent | Address: ('127.0.0.1', 64495) | Seq: 2

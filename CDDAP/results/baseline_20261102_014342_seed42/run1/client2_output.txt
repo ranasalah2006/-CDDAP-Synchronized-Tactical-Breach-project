@@ -1,0 +1,5 @@
+INIT sent
+Registration successful!
+DATA sent
+DATA acknowledged!
+Client completed successfully!
