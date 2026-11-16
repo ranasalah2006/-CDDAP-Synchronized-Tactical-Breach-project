@@ -1,8 +1,6 @@
 
 import socket
-import argparse
 import sys
-
 
 from protocol import (
     INIT, INIT_ACK, DATA, DATA_ACK, NO_OP,
@@ -11,10 +9,16 @@ from protocol import (
 
 SERVER = ("127.0.0.1", 5005)
 
-CLIENT_ID = int(sys.argv[1])
-
 if len(sys.argv) != 2:
-    sys.exit("write python client.py <client_id>")
+    sys.exit("Usage: python client.py <client_id>")
+
+try:
+    CLIENT_ID = int(sys.argv[1])
+except ValueError:
+    sys.exit("Client ID must be an integer")
+
+if not 1 <= CLIENT_ID <= 4:
+    sys.exit("Client ID must be between 1 and 4")
 
 client = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 client.settimeout(3)
@@ -36,7 +40,11 @@ try:
     response, address = client.recvfrom(272)
     message = unpack_message(response)
 
-    if address != SERVER or message["msg_type"] != INIT_ACK or message["seq_num"] != 1 or message["action_command"] != NO_OP:
+    if (address != SERVER or
+        message["msg_type"] != INIT_ACK or
+        message["seq_num"] != 1 or
+        message["action_command"] != NO_OP or
+        message["payload_length"] != 0):
         raise ValueError("Invalid INIT_ACK")
 
     print("Registration successful!")
@@ -53,11 +61,15 @@ try:
     client.sendto(packet, SERVER)
     print("DATA sent")
 
-    # 4. Receive DATA_ACK
+    # Receive DATA_ACK
     response, address = client.recvfrom(272)
     message = unpack_message(response)
 
-    if address != SERVER or message["msg_type"] != DATA_ACK or message["seq_num"] != 2 or message["action_command"] != NO_OP:
+    if (address != SERVER or
+        message["msg_type"] != DATA_ACK or
+        message["seq_num"] != 2 or
+        message["action_command"] != NO_OP or
+        message["payload_length"] != 0):
         raise ValueError("Invalid DATA_ACK")
 
     print("DATA acknowledged!")
@@ -68,6 +80,6 @@ except socket.timeout:
 
 except (ValueError, TypeError) as error:
     print("Error:", error)
-    
+
 finally:
     client.close()
