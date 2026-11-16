@@ -78,4 +78,4 @@ python client.py 1            # or run clients 1-4 (restart the server first)
 
 ## Demo Video
 
-Link: <!-- TODO: paste the video link here (access: anyone with the link can view) -->
+[Watch the Phase 1 Demo Video](https://drive.google.com/file/d/11bZqfq7sQS8JZVUex3vzFRM_FjaakCVn/view?usp=sharing)
