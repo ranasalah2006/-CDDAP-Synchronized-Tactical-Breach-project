@@ -2,8 +2,9 @@
 
 Cross-platform (Windows / Linux / macOS), needs only Python 3.
 Each run: start server.py -> (optional) capture with Wireshark's dumpcap ->
-run test_protocol.py unit tests and 4 real clients (client.py 1..4) in parallel
--> stop server -> save logs, CSV and pcap under results/.
+run test_protocol.py unit tests -> fresh server + 4 real clients (client.py 1..4)
+-> fresh server + test_server.py -> check each server logged exactly 16 events
+(4 x INIT, INIT_ACK, DATA, DATA_ACK) -> stop server -> save logs, CSV and pcap under results/.
 
 Usage:   python run_baseline.py [runs] [seed]
 Example: python run_baseline.py 1 42
@@ -23,6 +24,10 @@ import parse_server_log
 
 PORT = 5005  # must match PORT in server.py
 NUM_CLIENTS = 4
+# Each client: INIT rx, INIT_ACK tx, DATA rx, DATA_ACK tx -> 4 events per client
+EXPECTED_PER_TYPE = {"INIT": NUM_CLIENTS, "INIT_ACK": NUM_CLIENTS,
+                     "DATA": NUM_CLIENTS, "DATA_ACK": NUM_CLIENTS}
+EXPECTED_EVENTS = sum(EXPECTED_PER_TYPE.values())  # 16
 HERE = Path(__file__).resolve().parent
 PY = sys.executable
 
@@ -121,79 +126,128 @@ def main():
         print(f"=== Run {run}/{runs} ===")
         run_dir = out_dir / f"run{run}"
         run_dir.mkdir()
-        (HERE / "server.log").unlink(missing_ok=True)
 
         capture = start_capture(dumpcap, iface, run_dir / "capture.pcap",
                                 run_dir / "dumpcap.txt")
 
-        server_out = open(run_dir / "server_stdout.txt", "w", encoding="utf-8")
-        server = subprocess.Popen([PY, "server.py"], cwd=HERE, env=env,
-                                  stdout=server_out, stderr=subprocess.STDOUT)
-        time.sleep(1)
-        if server.poll() is not None:
-            print(f"[!] Server failed to start (port {PORT} busy?) - see server_stdout.txt")
-            server_out.close()
-            stop(capture)
-            all_ok = False
-            continue
-
+        # 1) Protocol unit tests (no server needed)
         unit = run_to_file([PY, "-m", "unittest", "test_protocol"],
                            run_dir / "unit_tests.txt")
+        print(f"    unit tests: {unit}")
 
-        # Start the 4 real clients in parallel (client.py <client_id>)
+        # 2) Main baseline: fresh server + 4 real clients in parallel
         t0 = time.perf_counter()
-        procs = []
-        for cid in range(1, NUM_CLIENTS + 1):
-            out = open(run_dir / f"client{cid}_output.txt", "w", encoding="utf-8")
-            procs.append((cid, out, subprocess.Popen(
-                [PY, "client.py", str(cid)], cwd=HERE, env=env,
-                stdout=out, stderr=subprocess.STDOUT)))
-        clients = "PASS"
-        for cid, out, proc in procs:
-            try:
-                proc.wait(timeout=30)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-            out.close()
-            text = (run_dir / f"client{cid}_output.txt").read_text(encoding="utf-8")
-            ok = "Client completed successfully!" in text
-            print(f"    client {cid}: {'PASS' if ok else 'FAIL'}")
-            if not ok:
-                clients = "FAIL"
+        clients, ev_clients = server_session(
+            run_dir, "clients", env, lambda: run_clients(run_dir, env))
         duration_ms = round((time.perf_counter() - t0) * 1000)
+        print(f"    4 clients: {clients} | events: {ev_clients['detail']}")
 
-        time.sleep(0.5)
-        stop(server)
-        server_out.close()
+        # 3) Server test (test_server.py) on its own fresh server, so its
+        #    client IDs 1-4 do not clash with the clients registered above
+        server_test, ev_server = server_session(
+            run_dir, "server_test", env,
+            lambda: run_to_file([PY, "test_server.py"],
+                                run_dir / "server_test_output.txt"))
+        print(f"    test_server.py: {server_test} | events: {ev_server['detail']}")
+
         stop(capture)
 
-        packets = 0
-        log = HERE / "server.log"
-        if log.exists():
-            shutil.move(str(log), run_dir / "server.log")
-            rows = parse_server_log.parse(run_dir / "server.log")
-            packets = len(rows)
-            with open(run_dir / "packets.csv", "w", newline="", encoding="utf-8") as f:
-                writer = csv.DictWriter(f, fieldnames=parse_server_log.COLUMNS)
-                writer.writeheader()
-                writer.writerows(rows)
-
+        events_ok = "PASS" if ev_clients["ok"] and ev_server["ok"] else "FAIL"
         pcap = "yes" if (run_dir / "capture.pcap").exists() else "no"
-        if unit != "PASS" or clients != "PASS":
-            all_ok = False
-        summary_rows.append([run, seed, unit, clients, duration_ms, packets, pcap])
-        print(f"    unit tests: {unit} | 4 clients: {clients} | "
-              f"{duration_ms} ms | {packets} packets logged | pcap: {pcap}")
+        run_ok = all(r == "PASS" for r in (unit, clients, server_test, events_ok))
+        all_ok = all_ok and run_ok
+        summary_rows.append([run, seed, unit, clients, server_test,
+                             ev_clients["total"], ev_server["total"],
+                             EXPECTED_EVENTS, events_ok, duration_ms, pcap,
+                             "PASS" if run_ok else "FAIL"])
+        print(f"    events check: {events_ok} | {duration_ms} ms | pcap: {pcap}")
 
     with open(out_dir / "summary.csv", "w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
-        writer.writerow(["run", "seed", "unit_tests", "clients",
-                         "duration_ms", "packets_logged", "pcap"])
+        writer.writerow(["run", "seed", "unit_tests", "clients", "server_test",
+                         "events_clients", "events_server_test", "events_expected",
+                         "events_check", "duration_ms", "pcap", "result"])
         writer.writerows(summary_rows)
 
     print(f"\nResults saved in: {out_dir}")
     print("BASELINE: PASS" if all_ok else "BASELINE: FAIL")
     sys.exit(0 if all_ok else 1)
+
+
+def run_clients(run_dir, env):
+    """Start client.py 1..4 in parallel; PASS only if every client completes."""
+    procs = []
+    for cid in range(1, NUM_CLIENTS + 1):
+        out = open(run_dir / f"client{cid}_output.txt", "w", encoding="utf-8")
+        procs.append((cid, out, subprocess.Popen(
+            [PY, "client.py", str(cid)], cwd=HERE, env=env,
+            stdout=out, stderr=subprocess.STDOUT)))
+    result = "PASS"
+    for cid, out, proc in procs:
+        try:
+            proc.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        out.close()
+        text = (run_dir / f"client{cid}_output.txt").read_text(encoding="utf-8")
+        ok = proc.returncode == 0 and "Client completed successfully!" in text
+        print(f"    client {cid}: {'PASS' if ok else 'FAIL'}")
+        if not ok:
+            result = "FAIL"
+    return result
+
+
+def server_session(run_dir, name, env, action):
+    """Start a fresh server, run `action`, stop the server, check its events.
+
+    Returns (action_result, events) where events = {ok, total, detail}.
+    """
+    log = HERE / "server.log"
+    log.unlink(missing_ok=True)
+    server_out = open(run_dir / f"{name}_server_stdout.txt", "w", encoding="utf-8")
+    server = subprocess.Popen([PY, "server.py"], cwd=HERE, env=env,
+                              stdout=server_out, stderr=subprocess.STDOUT)
+    time.sleep(1)
+    if server.poll() is not None:
+        server_out.close()
+        print(f"[!] Server failed to start (port {PORT} busy?)")
+        return "FAIL", {"ok": False, "total": 0, "detail": "server did not start"}
+
+    result = action()
+
+    time.sleep(0.5)
+    stop(server)
+    server_out.close()
+
+    if not log.exists():
+        return result, {"ok": False, "total": 0, "detail": "no server.log"}
+    saved_log = run_dir / f"{name}_server.log"
+    shutil.move(str(log), saved_log)
+    rows = parse_server_log.parse(saved_log)
+    with open(run_dir / f"{name}_packets.csv", "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=parse_server_log.COLUMNS)
+        writer.writeheader()
+        writer.writerows(rows)
+    return result, check_events(rows, saved_log)
+
+
+def check_events(rows, log_path):
+    """Baseline must log exactly 16 events: 4 x INIT, INIT_ACK, DATA, DATA_ACK,
+    and the server must not have rejected anything (no WARNING lines)."""
+    counts = {t: 0 for t in EXPECTED_PER_TYPE}
+    for row in rows:
+        counts[row["msg_type"]] = counts.get(row["msg_type"], 0) + 1
+    warnings = sum(" | WARNING | " in line
+                   for line in open(log_path, encoding="utf-8"))
+    total = len(rows)
+    ok = (total == EXPECTED_EVENTS and warnings == 0
+          and all(counts.get(t, 0) == n for t, n in EXPECTED_PER_TYPE.items()))
+    detail = f"{total}/{EXPECTED_EVENTS} (" + ", ".join(
+        f"{t}={counts.get(t, 0)}" for t in EXPECTED_PER_TYPE) + ")"
+    if warnings:
+        detail += f", {warnings} warnings"
+    return {"ok": ok, "total": total,
+            "detail": detail + (" OK" if ok else " MISMATCH")}
 
 
 if __name__ == "__main__":

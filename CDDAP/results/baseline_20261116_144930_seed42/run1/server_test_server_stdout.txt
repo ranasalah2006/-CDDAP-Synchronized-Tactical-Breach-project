@@ -1,0 +1,23 @@
+2026-11-16 14:49:32 | INFO | CDDAP UDP Server started
+2026-11-16 14:49:32 | INFO | Listening on 0.0.0.0:5005
+2026-11-16 14:49:32 | INFO | Maximum supported clients: 4
+2026-11-16 14:49:33 | INFO | INIT received | Client ID: 1 | Seq: 1 | Timestamp: 1794833373329961
+2026-11-16 14:49:33 | INFO | INIT_ACK sent | Address: ('127.0.0.1', 62615) | Seq: 1
+2026-11-16 14:49:33 | INFO | Client registered | ID: 1 | Address: ('127.0.0.1', 62615) | Total: 1/4
+2026-11-16 14:49:33 | INFO | INIT received | Client ID: 2 | Seq: 1 | Timestamp: 1794833373330774
+2026-11-16 14:49:33 | INFO | INIT_ACK sent | Address: ('127.0.0.1', 62616) | Seq: 1
+2026-11-16 14:49:33 | INFO | Client registered | ID: 2 | Address: ('127.0.0.1', 62616) | Total: 2/4
+2026-11-16 14:49:33 | INFO | INIT received | Client ID: 3 | Seq: 1 | Timestamp: 1794833373331212
+2026-11-16 14:49:33 | INFO | INIT_ACK sent | Address: ('127.0.0.1', 62617) | Seq: 1
+2026-11-16 14:49:33 | INFO | Client registered | ID: 3 | Address: ('127.0.0.1', 62617) | Total: 3/4
+2026-11-16 14:49:33 | INFO | INIT received | Client ID: 4 | Seq: 1 | Timestamp: 1794833373340702
+2026-11-16 14:49:33 | INFO | INIT_ACK sent | Address: ('127.0.0.1', 62618) | Seq: 1
+2026-11-16 14:49:33 | INFO | Client registered | ID: 4 | Address: ('127.0.0.1', 62618) | Total: 4/4
+2026-11-16 14:49:33 | INFO | DATA received | Client ID: 1 | Seq: 2 | Timestamp: 1794833373340944 | Payload: b'Hello from Client 1'
+2026-11-16 14:49:33 | INFO | DATA_ACK sent | Address: ('127.0.0.1', 62615) | Seq: 2
+2026-11-16 14:49:33 | INFO | DATA received | Client ID: 2 | Seq: 2 | Timestamp: 1794833373341034 | Payload: b'Hello from Client 2'
+2026-11-16 14:49:33 | INFO | DATA_ACK sent | Address: ('127.0.0.1', 62616) | Seq: 2
+2026-11-16 14:49:33 | INFO | DATA received | Client ID: 3 | Seq: 2 | Timestamp: 1794833373341102 | Payload: b'Hello from Client 3'
+2026-11-16 14:49:33 | INFO | DATA_ACK sent | Address: ('127.0.0.1', 62617) | Seq: 2
+2026-11-16 14:49:33 | INFO | DATA received | Client ID: 4 | Seq: 2 | Timestamp: 1794833373341167 | Payload: b'Hello from Client 4'
+2026-11-16 14:49:33 | INFO | DATA_ACK sent | Address: ('127.0.0.1', 62618) | Seq: 2
