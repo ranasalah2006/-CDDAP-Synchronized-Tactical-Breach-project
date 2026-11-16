@@ -1,8 +1,7 @@
-CDDAP Mini-RFC — Phase 1  (Updated)
-Project: CDDAP — Coordinated Deadline-Driven Action Protocol
+CDDAP Mini-RFC Phase 1 
+Project: CDDAP Coordinated Deadline-Driven Action Protocol
 Scope: Phase 1 prototype: UDP registration and DATA exchange
 Status: Draft; timing synchronization and coordinated execution are future-phase work.
-
 1. Introduction
 CDDAP is an application-layer protocol intended to coordinate a simulated action across multiple clients using a central server as the time authority and coordinator. The protocol uses UDP and a custom binary message format.
 
@@ -12,17 +11,17 @@ UDP does not guarantee delivery, ordering, or duplicate suppression. The current
 2. Protocol Architecture
 2.1 Entities
 - Server (master/coordinator): Listens on UDP port 5005, accepts INIT requests, registers up to four clients, receives DATA from registered clients, and returns acknowledgments.
-- Client (executor): Sends an INIT request containing its client ID, validates INIT_ACK, sends DATA, and validates DATA_ACK.
+- Client (executor): Sends an INIT request containing its client ID, validates INIT_ACK, sends DATA, and validates DATA_ACK. The current client uses a fixed server address (127.0.0.1:5005), so this configuration is intended for local testing.
 - Shared protocol module: protocol.py defines the binary header, message/action codes, timestamp helper, and packet encode/decode validation.
-2.2 Current Phase 1 exchange
+2.2 Current Phase 1 Exchange
 1. A client sends INIT; its payload is the UTF-8 decimal client ID (1–`4`).
 2. The server validates the ID and registers the client's UDP address.
 3. The server sends INIT_ACK with the same sequence number as the INIT.
 4. A registered client sends DATA.
 5. The server accepts DATA only from a registered address and sends DATA_ACK, echoing the DATA sequence number.
-6. Endpoints log events for the baseline test.
-A duplicate INIT from the same address is acknowledged. A client ID already registered from a different address is rejected. DATA from an unregistered address is rejected. The current client uses a fixed server address (127.0.0.1:5005), so this configuration is for local testing.
-2.3 Current message registry
+6. The server records received and transmitted protocol events in server.log. The baseline script stores each client's console output in a separate output file.
+A duplicate INIT from the same address is acknowledged. A client ID already registered from a different address is rejected. DATA from an unregistered address is rejected.
+2.3 Current Message Registry
 Code	Name	Direction	Current purpose
 1	INIT	Client → Server	Register; payload is UTF-8 client ID
 2	DATA	Client → Server	Send application data
@@ -48,9 +47,7 @@ The Timestamp field in the current prototype is a wall-clock Unix timestamp gene
 The decoder rejects datagrams that are shorter than the header, contain unknown message or action codes, declare a payload longer than 256 bytes, or whose actual size does not equal 16 + Payload_Length. The encoder rejects out-of-range timestamp and sequence values and payloads over the limit.
 3.3 Example
 An INIT with timestamp 1,000,000, sequence 1, message type 1, action 0, and empty payload:
-
 00 00 00 00 00 0F 42 40 00 00 00 01 01 00 00 00
-
 Total datagram length: 16 bytes.
 4. Timing and Execution — Planned Extension
 The complete project requires timing messages and coordinated execution; they are not part of the current Phase 1 implementation. The team must agree on message codes and payload layouts before implementation.
@@ -61,11 +58,15 @@ A suitable four-timestamp exchange is:
 - Client receives at t4.
 With client time as C and server time as S, an NTP-style offset estimate (server minus client) is:
 
+```text
 offset = ((t2 - t1) + (t3 - t4)) / 2
+```
 
 Estimated network round-trip delay, excluding server processing time:
 
+```text
 RTT = (t4 - t1) - (t3 - t2)
+```
 
 This estimate assumes the two one-way delays are approximately symmetric. Under asymmetric delay it can be biased; the implementation should report this limitation and use a documented rolling estimator (for example, a moving average of recent valid samples).
 
