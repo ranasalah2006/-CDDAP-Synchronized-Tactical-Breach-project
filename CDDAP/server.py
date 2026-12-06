@@ -1,11 +1,12 @@
 
 """CDDAP Phase 1 - UDP Server.
 
-Handles client registration and DATA exchange.
+Handles client registration, DATA exchange, and synchronization.
 """
 
 import socket
 import logging
+import threading
 from pathlib import Path
 
 from protocol import (
@@ -13,11 +14,16 @@ from protocol import (
     DATA,
     INIT_ACK,
     DATA_ACK,
+    SYNC_REQ,
     NO_OP,
     current_timestamp_us,
     pack_message,
     unpack_message,
+     pack_sync_response,
 )
+
+from server_sync import handle_sync
+
 
 # Server configuration
 HOST = "0.0.0.0"
@@ -27,6 +33,10 @@ MAX_CLIENTS = 4
 # Registered clients: client_id -> (IP, Port)
 clients = {}
 
+# Lock for accessing registered clients
+clients_lock = threading.Lock()
+
+
 # Logging configuration
 log_file = Path(__file__).with_name("server.log")
 
@@ -35,7 +45,7 @@ logger.setLevel(logging.INFO)
 logger.handlers.clear()
 
 formatter = logging.Formatter(
-    "%(asctime)s | %(levelname)s | %(message)s",
+    "%(asctime)s.%(msecs)03d | %(levelname)s | %(message)s",
     datefmt="%Y-%m-%d %H:%M:%S",
 )
 
@@ -83,30 +93,40 @@ def register_client(message, address, server_socket):
             logger.warning("INIT rejected: invalid client ID | %s", address)
             return
 
-        if client_id in clients:
-            if clients[client_id] == address:
-                logger.info(
-                    "Client %s already registered | %s",
-                    client_id,
-                    address,
-                )
-                send_ack(
-                    server_socket, address,
-                    message["seq_num"], INIT_ACK
-                )
+        with clients_lock:
+            if client_id in clients:
+                if clients[client_id] == address:
+                    status = "already_registered"
+                else:
+                    status = "duplicate"
+            elif len(clients) >= MAX_CLIENTS:
+                status = "full"
             else:
-                logger.warning(
-                    "INIT rejected: duplicate client ID %s | %s",
-                    client_id,
-                    address,
-                )
+                clients[client_id] = address
+                status = "registered"
+
+            total_clients = len(clients)
+
+        if status == "already_registered":
+            logger.info(
+                "Client %s already registered | %s",
+                client_id,
+                address,
+            )
+            send_ack(server_socket, address, message["seq_num"], INIT_ACK)
             return
 
-        if len(clients) >= MAX_CLIENTS:
+        if status == "duplicate":
+            logger.warning(
+                "INIT rejected: duplicate client ID %s | %s",
+                client_id,
+                address,
+            )
+            return
+
+        if status == "full":
             logger.warning("INIT rejected: maximum clients reached")
             return
-
-        clients[client_id] = address
 
         logger.info(
             "INIT received | Client ID: %s | Seq: %d | Timestamp: %d",
@@ -115,16 +135,13 @@ def register_client(message, address, server_socket):
             message["timestamp"],
         )
 
-        send_ack(
-            server_socket, address,
-            message["seq_num"], INIT_ACK
-        )
+        send_ack(server_socket, address, message["seq_num"], INIT_ACK)
 
         logger.info(
             "Client registered | ID: %s | Address: %s | Total: %d/%d",
             client_id,
             address,
-            len(clients),
+            total_clients,
             MAX_CLIENTS,
         )
 
@@ -132,16 +149,21 @@ def register_client(message, address, server_socket):
         logger.warning("INIT rejected: invalid UTF-8 payload | %s", address)
 
 
+def get_client_id(address):
+    """Get the ID of a registered client."""
+
+    with clients_lock:
+        for client_id, client_address in clients.items():
+            if client_address == address:
+                return client_id
+
+    return None
+
+
 def handle_data(message, address, server_socket):
     """Receive DATA from registered clients and acknowledge it."""
 
-    client_id = next(
-        (
-            cid for cid, client_address in clients.items()
-            if client_address == address
-        ),
-        None,
-    )
+    client_id = get_client_id(address)
 
     if client_id is None:
         logger.warning(
@@ -160,9 +182,72 @@ def handle_data(message, address, server_socket):
     )
 
     send_ack(
-        server_socket, address,
-        message["seq_num"], DATA_ACK
+        server_socket,
+        address,
+        message["seq_num"],
+        DATA_ACK,
     )
+
+
+def process_packet(packet, address, server_socket, t2):
+    """Process an incoming packet in a separate thread."""
+
+    try:
+        message = unpack_message(packet)
+
+        if message["msg_type"] == INIT:
+            register_client(message, address, server_socket)
+
+        elif message["msg_type"] == DATA:
+            handle_data(message, address, server_socket)
+
+        elif message["msg_type"] == SYNC_REQ:
+
+            client_id = get_client_id(address)
+
+            if client_id is None:
+                logger.warning(
+                    "SYNC_REQ rejected: unregistered client | %s",
+                    address,
+                )
+                return
+
+            logger.info(
+                "SYNC_REQ received | Client ID: %s | Seq: %d | T1: %d | T2: %d",
+                client_id,
+                message["seq_num"],
+                message["timestamp"],
+                t2,
+            )
+
+            handle_sync(
+                message,
+                address,
+                client_id,
+                t2,
+                server_socket,
+                logger,
+            )
+
+        else:
+            logger.warning(
+                "Unexpected message type: %s | %s",
+                message["msg_type_name"],
+                address,
+            )
+
+    except (ValueError, TypeError) as error:
+        logger.warning(
+            "Invalid packet | Address: %s | Error: %s",
+            address,
+            error,
+        )
+
+    except Exception:
+        logger.exception(
+            "Error processing packet | Address: %s",
+            address,
+        )
 
 
 def start_server():
@@ -183,32 +268,16 @@ def start_server():
         while True:
             packet, address = server_socket.recvfrom(65535)
 
-            try:
-                message = unpack_message(packet)
+            # Capture server receive timestamp
+            t2 = current_timestamp_us()
 
-                if message["msg_type"] == INIT:
-                    register_client(
-                        message, address, server_socket
-                    )
+            thread = threading.Thread(
+                target=process_packet,
+                args=(packet, address, server_socket, t2),
+                daemon=True,
+            )
 
-                elif message["msg_type"] == DATA:
-                    handle_data(
-                        message, address, server_socket
-                    )
-
-                else:
-                    logger.warning(
-                        "Unexpected message type: %s | %s",
-                        message["msg_type_name"],
-                        address,
-                    )
-
-            except (ValueError, TypeError) as error:
-                logger.warning(
-                    "Invalid packet | Address: %s | Error: %s",
-                    address,
-                    error,
-                )
+            thread.start()
 
     except KeyboardInterrupt:
         logger.info("Server shutting down...")
