@@ -1,13 +1,15 @@
 import socket
-import struct
 
 from protocol import (
+    INIT,
+    INIT_ACK,
     SYNC_REQ,
     SYNC_RESP,
     NO_OP,
     current_timestamp_us,
     pack_message,
     unpack_message,
+    unpack_sync_response,
 )
 
 server = ("127.0.0.1", 5005)
@@ -16,8 +18,34 @@ client = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 client.settimeout(3)
 
 try:
-    request = pack_message(
+    # Register client
+    init_packet = pack_message(
         timestamp=current_timestamp_us(),
+        seq_num=1,
+        msg_type=INIT,
+        action_command=NO_OP,
+        payload=b"4",
+    )
+
+    client.sendto(init_packet, server)
+
+    response, address = client.recvfrom(272)
+
+    if address != server:
+        raise ValueError("Response received from unknown address")
+
+    message = unpack_message(response)
+
+    if message["msg_type"] != INIT_ACK:
+        raise ValueError("Registration failed")
+
+    print("Client registered successfully!")
+
+    # Send SYNC_REQ
+    t1 = current_timestamp_us()
+
+    request = pack_message(
+        timestamp=t1,
         seq_num=10,
         msg_type=SYNC_REQ,
         action_command=NO_OP,
@@ -27,20 +55,38 @@ try:
     print("SYNC_REQ sent")
 
     response, address = client.recvfrom(272)
+    t4 = current_timestamp_us()
+
+    if address != server:
+        raise ValueError("Response received from unknown address")
+
     message = unpack_message(response)
 
     if message["msg_type"] != SYNC_RESP:
         raise ValueError("Invalid SYNC_RESP")
 
-    t2 = struct.unpack("!Q", message["payload"])[0]
-    t3 = message["timestamp"]
+    if message["seq_num"] != 10:
+        raise ValueError("Sequence number mismatch")
 
-    print("SYNC_RESP received")
-    print("Server receive timestamp:", t2)
-    print("Server send timestamp:", t3)
+    t1_response, t2, t3 = unpack_sync_response(message["payload"])
+
+    if t1_response != t1:
+        raise ValueError("T1 mismatch")
+
+    if message["timestamp"] != t3:
+        raise ValueError("T3 mismatch")
+
+    print("SYNC_RESP received successfully!")
+    print("Client send timestamp (T1):", t1)
+    print("Server receive timestamp (T2):", t2)
+    print("Server send timestamp (T3):", t3)
+    print("Client receive timestamp (T4):", t4)
 
 except socket.timeout:
     print("Server did not respond")
+
+except (ValueError, TypeError) as error:
+    print("Error:", error)
 
 finally:
     client.close()
