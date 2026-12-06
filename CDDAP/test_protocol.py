@@ -14,6 +14,16 @@ from protocol import (
     current_timestamp_us,
     pack_message,
     unpack_message,
+    SYNC_RESP,
+    SYNC_REQ,
+EXECUTE_AT,
+ACTION_CONFIRM,
+pack_sync_response,
+unpack_sync_response,
+pack_execute_at,
+unpack_execute_at,
+pack_action_confirm,
+unpack_action_confirm,
 )
 
 
@@ -187,6 +197,110 @@ class ProtocolTests(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             unpack_message(packet)
+
+
+    # Test the complete SYNC_RESP packet.
+    def test_full_sync_response(self):
+        payload = pack_sync_response(1000, 1050, 1060)
+
+        packet = pack_message(1060, 1, SYNC_RESP, payload=payload)
+        message = unpack_message(packet)
+
+        self.assertEqual(message["msg_type"], SYNC_RESP)
+        self.assertEqual(
+            unpack_sync_response(message["payload"]),
+            (1000, 1050, 1060)
+        )
+
+    # Test the complete EXECUTE_AT packet.
+    def test_full_execute_at(self):
+        payload = pack_execute_at(5000000)
+
+        packet = pack_message(1000, 2, EXECUTE_AT, payload=payload)
+        message = unpack_message(packet)
+
+        self.assertEqual(message["msg_type"], EXECUTE_AT)
+        self.assertEqual(
+            unpack_execute_at(message["payload"]),
+            5000000
+        )
+
+    # Test the complete ACTION_CONFIRM packet.
+    def test_full_action_confirm(self):
+        payload = pack_action_confirm(2, 5000100)
+
+        packet = pack_message(5000100, 3, ACTION_CONFIRM, payload=payload)
+        message = unpack_message(packet)
+
+        self.assertEqual(message["msg_type"], ACTION_CONFIRM)
+        self.assertEqual(
+            unpack_action_confirm(message["payload"]),
+            (2, 5000100)
+        )
+
+
+
+    # SYNC_RESP must contain exactly three timestamps (24 bytes).
+    def test_invalid_sync_response_payload(self):
+        with self.assertRaises(ValueError):
+            unpack_sync_response(b"123")
+
+
+    # EXECUTE_AT must contain one execution timestamp (8 bytes).
+    def test_invalid_execute_at_payload(self):
+        with self.assertRaises(ValueError):
+            unpack_execute_at(b"123")
+
+
+    # ACTION_CONFIRM must contain client ID and execution time (10 bytes).
+    def test_invalid_action_confirm_payload(self):
+        with self.assertRaises(ValueError):
+            unpack_action_confirm(b"123")
+
+
+    # Reject execution deadlines outside the 64-bit range.
+    def test_invalid_execute_at_timestamp(self):
+        with self.assertRaises((ValueError, struct.error)):
+            pack_execute_at(-1)
+
+        with self.assertRaises((ValueError, struct.error)):
+            pack_execute_at(2**64)
+
+    # Reject invalid synchronization timestamps.
+    def test_invalid_sync_timestamps(self):
+        with self.assertRaises((ValueError, struct.error)):
+            pack_sync_response(-1, 100, 200)
+
+        with self.assertRaises((ValueError, struct.error)):
+            pack_sync_response(100, 200, 2**64)
+
+    # Reject invalid confirmation fields.
+    def test_invalid_action_confirm_values(self):
+        with self.assertRaises((ValueError, struct.error)):
+            pack_action_confirm(-1, 5000000)
+
+        with self.assertRaises((ValueError, struct.error)):
+            pack_action_confirm(2, -1)
+
+
+    # Reject an EXECUTE_AT packet with an incorrect payload size.
+    def test_invalid_full_execute_at(self):
+        with self.assertRaises(ValueError):
+            pack_message(
+                1000,
+                1,
+                EXECUTE_AT,
+                payload=b"123"
+            )
+
+    # SYNC_REQ must have an empty payload.
+    def test_sync_request_empty_payload(self):
+        packet = pack_message(1000, 1, SYNC_REQ)
+        message = unpack_message(packet)
+
+        self.assertEqual(message["msg_type"], SYNC_REQ)
+        self.assertEqual(message["payload"], b"")
+
 
 
 if __name__ == "__main__":
