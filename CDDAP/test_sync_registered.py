@@ -12,7 +12,6 @@ from protocol import (
     unpack_sync_response,
 )
 
-
 server = ("127.0.0.1", 5005)
 
 client = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -30,7 +29,11 @@ try:
 
     client.sendto(init_packet, server)
 
-    response, _ = client.recvfrom(272)
+    response, address = client.recvfrom(272)
+
+    if address != server:
+        raise ValueError("Response received from unknown address")
+
     message = unpack_message(response)
 
     if message["msg_type"] != INIT_ACK:
@@ -52,8 +55,11 @@ try:
     print("SYNC_REQ sent")
 
     # Receive SYNC_RESP
-    response, _ = client.recvfrom(272)
+    response, address = client.recvfrom(272)
     t4 = current_timestamp_us()
+
+    if address != server:
+        raise ValueError("Response received from unknown address")
 
     message = unpack_message(response)
 

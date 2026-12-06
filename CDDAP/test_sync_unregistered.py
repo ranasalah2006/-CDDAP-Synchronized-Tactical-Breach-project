@@ -1,4 +1,3 @@
-
 import socket
 
 from protocol import (
@@ -25,7 +24,11 @@ try:
     print("SYNC_REQ sent from unregistered client")
 
     try:
-        response, _ = client.recvfrom(272)
+        response, address = client.recvfrom(272)
+
+        if address != server:
+            raise ValueError("Response received from unknown address")
+
         print("ERROR: Server responded to unregistered client!")
 
     except socket.timeout:

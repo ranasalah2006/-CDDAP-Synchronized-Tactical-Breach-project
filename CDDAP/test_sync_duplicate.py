@@ -1,4 +1,3 @@
-
 import socket
 
 from protocol import (
@@ -28,9 +27,14 @@ try:
     )
 
     client.sendto(init_packet, server)
-    response, _ = client.recvfrom(272)
+    response, address = client.recvfrom(272)
 
-    if unpack_message(response)["msg_type"] != INIT_ACK:
+    if address != server:
+        raise ValueError("Response received from unknown address")
+
+    message = unpack_message(response)
+
+    if message["msg_type"] != INIT_ACK:
         raise ValueError("Registration failed")
 
     print("Client registered successfully!")
@@ -45,10 +49,17 @@ try:
 
     # Send first request
     client.sendto(request, server)
-    response, _ = client.recvfrom(272)
+    response, address = client.recvfrom(272)
 
-    if unpack_message(response)["msg_type"] == SYNC_RESP:
-        print("First SYNC_REQ accepted!")
+    if address != server:
+        raise ValueError("Response received from unknown address")
+
+    message = unpack_message(response)
+
+    if message["msg_type"] != SYNC_RESP or message["seq_num"] != 10:
+        raise ValueError("Invalid SYNC_RESP")
+
+    print("First SYNC_REQ accepted!")
 
     # Send the same request again
     client.sendto(request, server)
@@ -56,9 +67,9 @@ try:
     try:
         response, _ = client.recvfrom(272)
         print("ERROR: Duplicate request was accepted!")
+
     except socket.timeout:
         print("Duplicate request rejected successfully!")
 
 finally:
     client.close()
-

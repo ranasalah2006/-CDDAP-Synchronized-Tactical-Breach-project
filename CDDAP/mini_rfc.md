@@ -1,66 +1,159 @@
-CDDAP Mini-RFC Phase 1 
-Project: CDDAP Coordinated Deadline-Driven Action Protocol
-Scope: Phase 1 prototype: UDP registration and DATA exchange
-Status: Draft; timing synchronization and coordinated execution are future-phase work.
-1. Introduction
+
+# CDDAP Mini-RFC Phase 1
+
+**Project:** CDDAP Coordinated Deadline-Driven Action Protocol  
+**Scope:** UDP registration, DATA exchange, and clock synchronization  
+**Status:** Draft
+
+## 1. Introduction
+
 CDDAP is an application-layer protocol intended to coordinate a simulated action across multiple clients using a central server as the time authority and coordinator. The protocol uses UDP and a custom binary message format.
 
-The current Phase 1 implementation demonstrates client registration (INIT/`INIT_ACK`) and application-data exchange (DATA/`DATA_ACK`). It does not yet implement clock synchronization, EXECUTE_AT, deadline buffering, late-packet rejection, or ACTION_CONFIRM. These are required extensions for the complete project and must not be represented as implemented behavior.
+The current implementation demonstrates client registration (INIT/INIT_ACK), application-data exchange (DATA/DATA_ACK), and clock synchronization (SYNC_REQ/SYNC_RESP).
+
+Coordinated execution using EXECUTE_AT, deadline buffering, late-packet rejection, and ACTION_CONFIRM are not yet implemented. These remain future-phase extensions.
 
 UDP does not guarantee delivery, ordering, or duplicate suppression. The current prototype uses request/acknowledgment exchanges but does not implement retransmission or a reliable-session layer.
-2. Protocol Architecture
-2.1 Entities
-- Server (master/coordinator): Listens on UDP port 5005, accepts INIT requests, registers up to four clients, receives DATA from registered clients, and returns acknowledgments.
-- Client (executor): Sends an INIT request containing its client ID, validates INIT_ACK, sends DATA, and validates DATA_ACK. The current client uses a fixed server address (127.0.0.1:5005), so this configuration is intended for local testing.
-- Shared protocol module: protocol.py defines the binary header, message/action codes, timestamp helper, and packet encode/decode validation.
-2.2 Current Phase 1 Exchange
-1. A client sends INIT; its payload is the UTF-8 decimal client ID (1–`4`).
-2. The server validates the ID and registers the client's UDP address.
-3. The server sends INIT_ACK with the same sequence number as the INIT.
-4. A registered client sends DATA.
-5. The server accepts DATA only from a registered address and sends DATA_ACK, echoing the DATA sequence number.
-6. The server records received and transmitted protocol events in server.log. The baseline script stores each client's console output in a separate output file.
-A duplicate INIT from the same address is acknowledged. A client ID already registered from a different address is rejected. DATA from an unregistered address is rejected.
-2.3 Current Message Registry
-Code	Name	Direction	Current purpose
-1	INIT	Client → Server	Register; payload is UTF-8 client ID
-2	DATA	Client → Server	Send application data
-3	INIT_ACK	Server → Client	Acknowledge registration; echoes sequence number
-4	DATA_ACK	Server → Client	Acknowledge DATA; echoes sequence number
 
+## 2. Protocol Architecture
+
+### 2.1 Entities
+
+- **Server (master/coordinator):** Listens on UDP port 5005, accepts INIT requests, registers up to four clients, receives DATA from registered clients, handles SYNC_REQ messages, and returns acknowledgments and synchronization responses.
+
+- **Client (executor):** Sends an INIT request containing its client ID, validates INIT_ACK, sends DATA and validates DATA_ACK. It also periodically exchanges SYNC_REQ/SYNC_RESP messages with the server to estimate clock offset and network RTT.
+
+- **Shared protocol module:** protocol.py defines the binary header, message/action codes, timestamp helper, packet encoding/decoding, and validation.
+
+The current client uses a fixed server address (127.0.0.1:5005), so this configuration is intended for local testing.
+
+### 2.2 Current Protocol Exchange
+
+1. A client sends INIT; its payload is the UTF-8 decimal client ID (1–4).
+
+2. The server validates the ID and registers the client's UDP address.
+
+3. The server sends INIT_ACK with the same sequence number as the INIT.
+
+4. A registered client sends DATA.
+
+5. The server accepts DATA only from a registered address and sends DATA_ACK, echoing the DATA sequence number.
+
+6. The server records received and transmitted protocol events in server.log.
+
+7. A registered client periodically sends SYNC_REQ with its current timestamp and an empty payload.
+
+8. The server records its receive timestamp (T2), generates its send timestamp (T3), and returns SYNC_RESP containing T1, T2, and T3.
+
+9. The client records its receive timestamp (T4), validates the response, and calculates RTT and clock offset.
+
+10. Duplicate synchronization sequence numbers are rejected. SYNC_REQ messages from unregistered clients are rejected.
+
+A duplicate INIT from the same address is acknowledged. A client ID already registered from a different address is rejected. DATA from an unregistered address is rejected.
+
+### 2.3 Current Message Registry
+
+| Code | Name | Direction | Current purpose |
+|---|---|---|---|
+| 1 | INIT | Client → Server | Register client; payload is UTF-8 client ID |
+| 2 | DATA | Client → Server | Send application data |
+| 3 | INIT_ACK | Server → Client | Acknowledge registration; echoes sequence number |
+| 4 | DATA_ACK | Server → Client | Acknowledge DATA; echoes sequence number |
+| 5 | SYNC_REQ | Client → Server | Request clock synchronization |
+| 6 | SYNC_RESP | Server → Client | Return synchronization timestamps |
+| 7 | EXECUTE_AT | Server → Client | Planned coordinated execution |
+| 8 | ACTION_CONFIRM | Client → Server | Planned execution confirmation |
 
 Action codes currently defined by the implementation: NO_OP = 0 and TEST_ACTION = 1. Phase 1 does not assign execution semantics to TEST_ACTION.
-3. Packet Format
-3.1 Encoding
+
+## 3. Packet Format
+
+### 3.1 Encoding
+
 Each UDP datagram consists of a 16-byte fixed header followed by 0–256 bytes of payload. Multi-byte fields use network byte order (big-endian). The Python format string is !QIBBH.
-Field	Offset	Size	Encoding / meaning
-Timestamp	0	8 bytes	Unsigned 64-bit Unix timestamp in microseconds
-Seq_Num	8	4 bytes	Unsigned 32-bit per-sender sequence number
-Message_Type	12	1 byte	Message registry code
-Action_Command	13	1 byte	Action code; 0 is NO_OP
-Payload_Length	14	2 bytes	Unsigned payload length in bytes
-Payload	16	0–256 bytes	Message-specific data
 
+| Field | Offset | Size | Encoding / meaning |
+|---|---:|---:|---|
+| Timestamp | 0 | 8 bytes | Unsigned 64-bit Unix timestamp in microseconds |
+| Seq_Num | 8 | 4 bytes | Unsigned 32-bit sequence number |
+| Message_Type | 12 | 1 byte | Message registry code |
+| Action_Command | 13 | 1 byte | Action code; 0 is NO_OP |
+| Payload_Length | 14 | 2 bytes | Unsigned payload length in bytes |
+| Payload | 16 | 0–256 bytes | Message-specific data |
 
-The Timestamp field in the current prototype is a wall-clock Unix timestamp generated by time.time_ns() // 1000. It is not a synchronized clock and must not be treated as proof of cross-host clock agreement. Payload_Length excludes the header.
-3.2 Validation
-The decoder rejects datagrams that are shorter than the header, contain unknown message or action codes, declare a payload longer than 256 bytes, or whose actual size does not equal 16 + Payload_Length. The encoder rejects out-of-range timestamp and sequence values and payloads over the limit.
-3.3 Example
+The Timestamp field in the current prototype is a wall-clock Unix timestamp generated by time.time_ns() // 1000. It is not a synchronized clock and must not be treated as proof of cross-host clock agreement.
+
+Payload_Length excludes the header.
+
+### 3.2 Validation
+
+The decoder rejects datagrams that:
+
+- Are shorter than the header.
+- Contain unknown message or action codes.
+- Declare a payload longer than 256 bytes.
+- Have an actual size different from 16 + Payload_Length.
+
+The encoder rejects out-of-range timestamp and sequence values and payloads over the limit.
+
+### 3.3 Example
+
 An INIT with timestamp 1,000,000, sequence 1, message type 1, action 0, and empty payload:
-00 00 00 00 00 0F 42 40 00 00 00 01 01 00 00 00
-Total datagram length: 16 bytes.
-4. Timing and Execution — Planned Extension
-The complete project requires timing messages and coordinated execution; they are not part of the current Phase 1 implementation. The team must agree on message codes and payload layouts before implementation.
 
-A suitable four-timestamp exchange is:
-- Client records t1 and sends a sync request.
-- Server receives at t2 and replies with its send timestamp t3.
-- Client receives at t4.
-With client time as C and server time as S, an NTP-style offset estimate (server minus client) is:
+```text
+00 00 00 00 00 0F 42 40 00 00 00 01 01 00 00 00
+```
+
+Total datagram length: 16 bytes.
+
+### 3.4 Synchronization Message Payloads
+
+**SYNC_REQ (Message Type 5):**
+
+- Direction: Client → Server.
+- Payload length: 0 bytes.
+- Header timestamp contains the client send timestamp (T1).
+- Uses NO_OP as the action command.
+
+**SYNC_RESP (Message Type 6):**
+
+- Direction: Server → Client.
+- Payload length: 24 bytes.
+- Payload contains three unsigned 64-bit timestamps in network byte order.
+
+| Timestamp | Meaning |
+|---|---|
+| T1 | Client request send time |
+| T2 | Server request receive time |
+| T3 | Server response send time |
+| T4 | Client response receive time; recorded locally and not included in the response payload |
+
+The SYNC_RESP header timestamp contains T3. The response echoes the request sequence number.
+
+## 4. Timing Synchronization and Planned Execution
+
+The current implementation supports a four-timestamp clock synchronization exchange using SYNC_REQ and SYNC_RESP.
+
+The server acts as the time authority. The client estimates the server-minus-client clock offset and network RTT using the timestamps exchanged between both sides.
+
+### 4.1 Four-Timestamp Exchange
+
+1. Client records T1 and sends SYNC_REQ.
+2. Server receives the request and records T2.
+3. Server records T3 and sends SYNC_RESP containing T1, T2, and T3.
+4. Client receives the response and records T4.
+
+### 4.2 Clock Offset Calculation
+
+With client time as C and server time as S, the NTP-style offset estimate (server minus client) is:
 
 ```text
 offset = ((t2 - t1) + (t3 - t4)) / 2
 ```
+
+A positive offset means the server clock is ahead of the client clock.
+
+### 4.3 Round-Trip Time Calculation
 
 Estimated network round-trip delay, excluding server processing time:
 
@@ -68,19 +161,130 @@ Estimated network round-trip delay, excluding server processing time:
 RTT = (t4 - t1) - (t3 - t2)
 ```
 
-This estimate assumes the two one-way delays are approximately symmetric. Under asymmetric delay it can be biased; the implementation should report this limitation and use a documented rolling estimator (for example, a moving average of recent valid samples).
+This estimate assumes the two one-way delays are approximately symmetric. Under asymmetric delay it can be biased.
 
-For a future EXECUTE_AT command, the server should choose a target 300–1000 ms in the future. A client must convert the server target to its local clock using the agreed offset convention, buffer the command, and reject it if the deadline has already passed on arrival. The client should record the actual execution timestamp and send an ACTION_CONFIRM for measurement. A late packet must increment the deadline-miss counter and must not execute.
-5. Testing and Measurement
-Phase 1 baseline testing should launch one server and four clients, verify successful INIT/`INIT_ACK` and DATA/`DATA_ACK` exchanges, retain logs, and capture UDP traffic when packet capture is available. The README must distinguish a successful application test from successful PCAP capture.
+### 4.4 Synchronization Estimation
 
-For the complete timing protocol, run 50 coordinated commands under baseline, symmetric delay, jitter, asymmetric delay, and loss profiles. Record at minimum:
+The client synchronization module periodically sends synchronization requests.
+
+The current configuration uses a 200 ms synchronization interval and a rolling window of five samples for offset estimation.
+
+The implementation also calculates RTT variance.
+
+Invalid or duplicate synchronization responses are ignored. Duplicate synchronization sequence numbers are rejected by the server.
+
+The estimated offset may be biased under asymmetric network delays because the calculation assumes approximately symmetric one-way delays.
+
+### 4.5 Planned Coordinated Execution
+
+For a future EXECUTE_AT command, the server should choose a target 300–1000 ms in the future.
+
+A client must convert the server target to its local clock using the agreed offset convention, buffer the command, and reject it if the deadline has already passed on arrival.
+
+The client should record the actual execution timestamp and send an ACTION_CONFIRM for measurement.
+
+A late packet must increment the deadline-miss counter and must not execute.
+
+These coordinated execution features are not implemented in the current version.
+
+## 5. Testing and Measurement
+
+### 5.1 Current Testing
+
+The current implementation has been tested using:
+
+- Protocol unit tests.
+- Client synchronization unit tests.
+- Synchronization calculation unit tests.
+- Registered client synchronization tests.
+- Duplicate synchronization sequence rejection tests.
+- Unregistered client rejection tests.
+- Manual synchronization tests.
+- Four-client local synchronization testing.
+
+The latest unit test run completed successfully:
+
+```text
+Ran 46 tests
+OK
+```
+
+The four-client local test demonstrated successful registration and synchronization for all four clients, with 26 synchronization samples per client.
+
+The server logs confirmed successful SYNC_REQ/SYNC_RESP exchanges.
+
+### 5.2 Full Project Testing Requirements
+
+For the complete timing protocol, run 50 coordinated commands under the following profiles:
+
+- Baseline.
+- Symmetric delay.
+- Jitter.
+- Asymmetric delay.
+- Packet loss.
+
+Record at minimum:
+
 - execution_divergence_ms: latest minus earliest client execution time for a command.
 - calculated_clock_offset: each client's estimated server-minus-client offset.
 - deadline_miss_count: commands rejected because their deadline had passed on arrival.
 - rtt_variance: variance of measured RTT samples.
-Acceptance targets from the assignment: baseline divergence ≤5 ms; symmetric-delay execution within ±15 ms of target; high-jitter execution divergence ≤25 ms; and explicit late-packet drops. Results should include CSV data, plots, and PCAP captures where available. Use tc netem on Linux for reproducible grading tests and document commands to apply and remove impairment settings.
-6. Implementation Status
-Implemented in the supplied Phase 1 code: 16-byte header encoding/decoding, 256-byte payload limit, INIT registration, DATA handling, acknowledgments, four-client local baseline script, and protocol unit tests.
 
-Still required for the full project: periodic synchronization exchange and offset estimator, EXECUTE_AT broadcast, deadline queue and late-drop logging, ACTION_CONFIRM, 50-command impairment tests, metric collection/plots, and finalized RFC message formats for the timing messages.
+Acceptance targets from the assignment:
+
+- Baseline divergence ≤ 5 ms.
+- Symmetric-delay execution within ±15 ms of target.
+- High-jitter execution divergence ≤ 25 ms.
+- Explicit late-packet drops.
+
+Results should include CSV data, plots, and PCAP captures where available.
+
+Use tc netem on Linux for reproducible grading tests and document commands to apply and remove impairment settings.
+
+The README must distinguish a successful application test from successful PCAP capture.
+
+The 50-command coordinated execution tests and impairment measurements have not yet been completed.
+
+## 6. Implementation Status
+
+### 6.1 Implemented
+
+The current code implements:
+
+- 16-byte binary header encoding and decoding.
+- 256-byte maximum payload validation.
+- INIT registration and INIT_ACK acknowledgment.
+- DATA handling and DATA_ACK acknowledgment.
+- Support for up to four registered clients.
+- SYNC_REQ and SYNC_RESP message handling.
+- Four-timestamp clock synchronization.
+- RTT and clock offset calculations.
+- Rolling offset estimation and RTT variance.
+- Periodic client synchronization.
+- Duplicate synchronization sequence rejection.
+- Rejection of synchronization requests from unregistered clients.
+- Protocol and synchronization unit tests.
+- Manual synchronization tests.
+- Four-client local synchronization testing.
+
+### 6.2 Still Required for the Complete Project
+
+The following features remain to be implemented:
+
+- EXECUTE_AT broadcast.
+- Deadline queue and late-packet rejection.
+- ACTION_CONFIRM.
+- 50-command coordinated execution tests.
+- Network impairment tests for jitter, delay, asymmetry, and packet loss.
+- Execution divergence measurement.
+- CSV metric collection and plots.
+- PCAP captures where available.
+- Finalized coordinated execution message formats.
+
+## 7. Conclusion
+
+The current implementation supports UDP client registration, application-data exchange, and clock synchronization between the server and registered clients.
+
+The synchronization functionality has passed the current unit and manual tests, including local testing with four clients.
+
+However, coordinated execution and deadline management remain future development tasks. The current implementation should therefore be considered a synchronization-capable prototype rather than the complete CDDAP protocol.
