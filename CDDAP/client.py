@@ -1,34 +1,73 @@
-
 import socket
-import sys
 import time
+import argparse
+from pathlib import Path
 
 from protocol import (
-    INIT, INIT_ACK, DATA, DATA_ACK, SYNC_RESP, NO_OP,
-    current_timestamp_us, pack_message, unpack_message
+    INIT,
+    INIT_ACK,
+    DATA,
+    DATA_ACK,
+    SYNC_RESP,
+    EXECUTE_AT,
+    NO_OP,
+    current_timestamp_us,
+    pack_message,
+    unpack_message
 )
+
 from client_sync import ClientSync
+from client_executor import ClientExecutor
 
 SERVER = ("127.0.0.1", 5005)
 
-if len(sys.argv) != 2:
-    sys.exit("Usage: python client.py <client_id>")
+parser = argparse.ArgumentParser()
 
-try:
-    CLIENT_ID = int(sys.argv[1])
-except ValueError:
-    sys.exit("Client ID must be an integer")
+parser.add_argument(
+    "client_id",
+    type=int,
+    choices=range(1, 5)
+)
 
-if not 1 <= CLIENT_ID <= 4:
-    sys.exit("Client ID must be between 1 and 4")
+parser.add_argument(
+    "--skew-ms",
+    type=float,
+    default=0.0
+)
+
+parser.add_argument(
+    "--duration",
+    type=float,
+    default=60.0
+)
+
+parser.add_argument(
+    "--output-dir",
+    default="results"
+)
+
+parser.add_argument(
+    "--phase1",
+    action="store_true"
+)
+
+args = parser.parse_args()
+
+CLIENT_ID = args.client_id
+
+output_dir = Path(args.output_dir)
+output_dir.mkdir(parents=True, exist_ok=True)
 
 client = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 client.settimeout(3)
 
 sync = None
+executor = None
 
 try:
+
     # 1. Register client
+
     packet = pack_message(
         current_timestamp_us(),
         1,
@@ -55,6 +94,7 @@ try:
     print("Registration successful!")
 
     # 2. Send DATA
+
     packet = pack_message(
         current_timestamp_us(),
         2,
@@ -79,48 +119,67 @@ try:
         raise ValueError("Invalid DATA_ACK")
 
     print("DATA acknowledged!")
+    if args.phase1:
+        print("\nClient completed successfully!")
+        raise SystemExit(0)
 
-    # 3. Start clock synchronization
+    # 3. Initialize synchronization and executor
+
     sync = ClientSync(
         sock=client,
         server_addr=SERVER,
-        client_id=CLIENT_ID
+        client_id=CLIENT_ID,
+        skew_ms=args.skew_ms,
+        csv_path=output_dir / f"client_{CLIENT_ID}_sync.csv"
+    )
+
+    executor = ClientExecutor(
+        sock=client,
+        server_addr=SERVER,
+        client_id=CLIENT_ID,
+        sync=sync,
+        csv_path=output_dir / f"client_{CLIENT_ID}_execution.csv"
     )
 
     client.settimeout(0.5)
+
     sync.start()
+    executor.start()
 
     print("\nClock synchronization started...")
+    print("Client executor started...")
 
-    start_time = time.monotonic()
+    # 4. Receive and route messages
 
-    while time.monotonic() - start_time < 5:
+    end_time = time.monotonic() + args.duration
+
+    while time.monotonic() < end_time:
+
         try:
-            response, address = client.recvfrom(272)
-
-            # Capture T4 immediately after receiving the response
+            packet, addr = client.recvfrom(1024)
             t4 = sync.local_time_us()
-
-            if address != SERVER:
-                continue
-
-            message = unpack_message(response)
-
-            if message["msg_type"] == SYNC_RESP:
-                valid = sync.handle_sync_response(message, t4)
-
-                if valid:
-                    stats = sync.stats()
-
-                    print(
-                        f"SYNC_RESP received | "
-                        f"Samples: {stats['samples']}"
-                    )
+            received_at = sync.estimated_server_time_us()
 
         except socket.timeout:
             continue
 
-    # 4. Display synchronization results
+        if addr != SERVER:
+            continue
+
+        try:
+            msg = unpack_message(packet)
+
+        except ValueError:
+            continue
+
+        if msg["msg_type"] == SYNC_RESP:
+            sync.handle_sync_response(msg, t4=t4)
+
+        elif msg["msg_type"] == EXECUTE_AT:
+            executor.handle_execute_at(msg, received_at)
+
+    # 5. Display synchronization results
+
     stats = sync.stats()
 
     print("\nSynchronization Results")
@@ -136,13 +195,33 @@ try:
     else:
         print("\nNo valid synchronization responses received.")
 
+    # 6. Display execution results
+
+    executor.stop()
+    execution_stats = executor.stats()
+
+    print("\nExecution Results")
+    print("-----------------------")
+    print(f"Executed commands: {execution_stats['executed_count']}")
+    print(f"Deadline misses: {execution_stats['deadline_miss_count']}")
+    print(f"Pending commands: {execution_stats['pending_commands']}")
+
+    print("\nClient completed successfully!")
+
 except socket.timeout:
     print("Error: Server did not respond")
 
-except (ValueError, TypeError) as error:
+except (ValueError, TypeError, OSError) as error:
     print("Error:", error)
 
+except KeyboardInterrupt:
+    print("\nClient stopped by user")
+
 finally:
+
+    if executor:
+        executor.stop()
+
     if sync:
         sync.stop()
 
