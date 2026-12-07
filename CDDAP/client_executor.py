@@ -1,6 +1,7 @@
 import csv
 import heapq
 import threading
+import time
 
 from protocol import (
     EXECUTE_AT,
@@ -109,9 +110,23 @@ class ClientExecutor:
                 )
                 return False
 
+            remaining_us = max(
+                0,
+                target_time - self.sync.estimated_server_time_us()
+            )
+
+            monotonic_deadline_ns = (
+                time.monotonic_ns() + remaining_us * 1000
+            )
+
             heapq.heappush(
                 self.pending_commands,
-                (target_time, command_id, received_at)
+                (
+                    monotonic_deadline_ns,
+                    target_time,
+                    command_id,
+                    received_at
+                )
             )
 
             self.condition.notify()
@@ -133,32 +148,34 @@ class ClientExecutor:
                 if self.stop_event.is_set():
                     return
 
-                target_time, command_id, received_at = (
-                    self.pending_commands[0]
+                (
+                    monotonic_deadline_ns,
+                    target_time,
+                    command_id,
+                    received_at
+                ) = self.pending_commands[0]
+
+                remaining_ns = (
+                    monotonic_deadline_ns -
+                    time.monotonic_ns()
                 )
 
-                remaining_us = (
-                    target_time -
-                    self.sync.estimated_server_time_us()
-                )
-
-                if remaining_us > 20_000:
+                if remaining_ns > 20_000_000:
 
                     self.condition.wait(
                         timeout=min(
-                            (remaining_us - 20_000) / 1_000_000,
+                            (remaining_ns - 20_000_000)
+                            / 1_000_000_000,
                             0.01
                         )
                     )
 
                     continue
 
-                if remaining_us <= 0:
-
-                    heapq.heappop(self.pending_commands)
-
-                else:
+                if remaining_ns > 0:
                     continue
+
+                heapq.heappop(self.pending_commands)
 
             self._execute_command(
                 command_id, target_time, received_at

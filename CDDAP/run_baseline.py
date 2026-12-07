@@ -180,7 +180,7 @@ def run_clients(run_dir, env):
     for cid in range(1, NUM_CLIENTS + 1):
         out = open(run_dir / f"client{cid}_output.txt", "w", encoding="utf-8")
         procs.append((cid, out, subprocess.Popen(
-            [PY, "client.py", str(cid)], cwd=HERE, env=env,
+            [PY, "client.py", str(cid), "--phase1"], cwd=HERE, env=env,
             stdout=out, stderr=subprocess.STDOUT)))
     result = "PASS"
     for cid, out, proc in procs:

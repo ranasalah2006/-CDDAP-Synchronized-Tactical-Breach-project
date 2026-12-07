@@ -367,3 +367,65 @@ class TestClientExecutor(unittest.TestCase):
             self.assertNotEqual(rows[1]["local_time_us"], "")
 
             self.assertGreater(int(rows[1]["local_time_us"]), 0)
+
+    def test_monotonic_scheduling(self):
+
+        target_time = (
+            self.sync.estimated_server_time_us() + 200_000
+        )
+
+        message = self.make_command(11, target_time)
+
+        self.assertTrue(
+            self.executor.handle_execute_at(message)
+        )
+
+        monotonic_deadline_ns = (
+            self.executor.pending_commands[0][0]
+        )
+
+        execution_times = []
+
+        self.sock.sendto.side_effect = (
+            lambda *args: execution_times.append(
+                time.monotonic_ns()
+            )
+        )
+
+        self.sync.estimated_server_time_us.side_effect = (
+            lambda: time.time_ns() // 1000 + 500_000
+        )
+
+        self.executor.start()
+
+        timeout = time.monotonic() + 2
+
+        while not execution_times:
+
+            if time.monotonic() >= timeout:
+                self.fail("Command was not executed")
+
+            time.sleep(0.001)
+
+        self.executor.stop()
+
+        execution_delay_ms = (
+            execution_times[0] - monotonic_deadline_ns
+        ) / 1_000_000
+
+        print("Simulated clock change: +500 ms")
+
+        print(
+            f"Monotonic execution delay: "
+            f"{execution_delay_ms:.3f} ms"
+        )
+
+        self.assertGreaterEqual(execution_delay_ms, 0)
+
+        self.assertLessEqual(execution_delay_ms, 5)
+
+        self.assertEqual(self.executor.executed_count, 1)
+
+        self.assertEqual(self.executor.deadline_miss_count, 0)
+
+        self.sock.sendto.assert_called_once()
