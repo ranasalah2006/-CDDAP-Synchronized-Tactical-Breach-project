@@ -19,6 +19,7 @@ CSV_COLUMNS = [
     "received_at_us",
     "target_time_us",
     "actual_time_us",
+    "local_time_us",
     "executed",
     "deadline_miss",
     "rejection_reason",
@@ -167,6 +168,7 @@ class ClientExecutor:
                          target_time, received_at):
 
         actual_time = self.sync.estimated_server_time_us()
+        local_time = self.sync.local_time_us()
 
         payload = pack_action_confirm(
             self.client_id,
@@ -183,7 +185,8 @@ class ClientExecutor:
 
         self._record(
             command_id, received_at, target_time,
-            actual_time, True, False, "executed"
+            actual_time, True, False, "executed",
+            local_time=local_time
         )
 
         try:
@@ -217,7 +220,8 @@ class ClientExecutor:
 
     def _record(self, command_id, received_at,
                 target_time, actual_time,
-                executed, deadline_miss, reason):
+                executed, deadline_miss, reason,
+                local_time=None):
 
         with self.condition:
 
@@ -231,6 +235,7 @@ class ClientExecutor:
                     "received_at_us": received_at,
                     "target_time_us": target_time,
                     "actual_time_us": actual_time,
+                    "local_time_us": local_time,
                     "executed": int(executed),
                     "deadline_miss": int(deadline_miss),
                     "rejection_reason": "" if executed else reason

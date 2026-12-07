@@ -23,6 +23,9 @@ class TestClientExecutor(unittest.TestCase):
 
         self.sock = Mock()
         self.sync = Mock()
+        self.sync.local_time_us.side_effect = (
+        self.sync.estimated_server_time_us
+        )
 
         self.sync.is_synchronized.return_value = True
 
@@ -357,3 +360,10 @@ class TestClientExecutor(unittest.TestCase):
             self.assertEqual(rows[1]["executed"], "1")
             self.assertEqual(rows[1]["deadline_miss"], "0")
             self.assertNotEqual(rows[1]["actual_time_us"], "")
+            self.assertIn("local_time_us", rows[0])
+
+            self.assertEqual(rows[0]["local_time_us"], "")
+
+            self.assertNotEqual(rows[1]["local_time_us"], "")
+
+            self.assertGreater(int(rows[1]["local_time_us"]), 0)
