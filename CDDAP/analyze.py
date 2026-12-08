@@ -115,7 +115,11 @@ def find_runs(roots):
         for csv_path in root.rglob("*.csv"):
             if csv_path.name.endswith(("_execution.csv", "_sync.csv")) \
                     and csv_path.name.startswith("client_"):
-                run_dirs.add(csv_path.parent)
+                parent = csv_path.parent
+                # run_experiments.py layout: <run>/client_N/client_N_*.csv
+                if re.fullmatch(r"client_?\d+", parent.name):
+                    parent = parent.parent
+                run_dirs.add(parent)
             elif is_server_csv(csv_path):
                 run_dirs.add(csv_path.parent)
     return sorted(run_dirs)
@@ -143,10 +147,12 @@ def load_server(run_dir):
 
 def load_run(run_dir):
     sync, execution = {}, {}
-    for path in sorted(run_dir.glob("client_*_sync.csv")):
-        sync[client_id_from_name(path)] = read_csv(path)
-    for path in sorted(run_dir.glob("client_*_execution.csv")):
-        execution[client_id_from_name(path)] = read_csv(path)
+    for pattern in ("client_*_sync.csv", "client_*/client_*_sync.csv"):
+        for path in sorted(run_dir.glob(pattern)):
+            sync[client_id_from_name(path)] = read_csv(path)
+    for pattern in ("client_*_execution.csv", "client_*/client_*_execution.csv"):
+        for path in sorted(run_dir.glob(pattern)):
+            execution[client_id_from_name(path)] = read_csv(path)
     return sync, execution
 
 
@@ -335,7 +341,7 @@ def evaluate(run):
 
     if rule["metric"] == "late_dropped":
         if run["late_packets"] == 0:
-            return "PASS", "no late packets occurred in this run (nothing to drop)"
+            return "N/A", "no late packets occurred in this run (late-drop path not exercised)"
         return "PASS", f"{run['late_dropped']}/{run['late_packets']} late packets dropped and logged"
 
     # Without loss, every command must be executed by every client.
