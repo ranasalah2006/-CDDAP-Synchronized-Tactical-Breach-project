@@ -1,0 +1,2 @@
+profile,total_commands,complete_commands,incomplete_commands,mean_execution_divergence_ms,max_execution_divergence_ms,mean_target_error_ms,mean_absolute_target_error_ms,max_absolute_target_error_ms,total_missing_confirmations,total_confirmed_clients
+symmetric_delay,10,10,0,1.8832999999999998,6.161,-0.2508500000000001,3.2169,8.692,0,40
