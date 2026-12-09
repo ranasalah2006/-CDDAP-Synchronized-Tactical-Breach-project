@@ -1,0 +1,3 @@
+profile,run,commands_requested,server_csv_rows,confirmed_rows,missing_rows,expected_csv_rows,run_directory,status
+bursty_loss,1,50,200,170,30,200,E:\Books\Fall 26\Networks\Project\-CDDAP-Synchronized-Tactical-Breach-project\experiment_runs_v2\bursty_loss\run_01_20261209_024209,partial
+bursty_loss,1,50,200,168,32,200,E:\Books\Fall 26\Networks\Project\-CDDAP-Synchronized-Tactical-Breach-project\experiment_runs_v2\bursty_loss\run_01_20261209_024608,partial

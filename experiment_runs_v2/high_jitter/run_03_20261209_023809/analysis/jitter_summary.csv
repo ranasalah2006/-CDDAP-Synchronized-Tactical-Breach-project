@@ -1,0 +1,2 @@
+profile,total_commands,complete_commands,incomplete_commands,mean_execution_divergence_ms,max_execution_divergence_ms,mean_target_error_ms,mean_absolute_target_error_ms,max_absolute_target_error_ms,total_missing_confirmations,total_confirmed_clients
+jitter,50,50,0,13.017140000000001,26.867,1.015735,5.548865000000001,16.176,0,200

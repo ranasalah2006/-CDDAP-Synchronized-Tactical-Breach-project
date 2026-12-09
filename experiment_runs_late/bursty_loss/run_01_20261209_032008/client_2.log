@@ -1,0 +1,52 @@
+INIT sent
+Registration successful!
+DATA sent
+DATA acknowledged!
+
+Clock synchronization started...
+Client executor started...
+Command 3 executed | Target: 1796779228988588 | Actual: 1796779228985946
+Command 4 executed | Target: 1796779229756279 | Actual: 1796779229756672
+Command 6 executed | Target: 1796779231180865 | Actual: 1796779231180882
+Command 7 executed | Target: 1796779231908634 | Actual: 1796779231908650
+Command 8 executed | Target: 1796779232736050 | Actual: 1796779232736064
+Command 9 executed | Target: 1796779233493611 | Actual: 1796779233489334
+Command 11 executed | Target: 1796779234933313 | Actual: 1796779234933324
+Command 12 executed | Target: 1796779235721671 | Actual: 1796779235716101
+Command 13 executed | Target: 1796779236446271 | Actual: 1796779236446285
+Command 14 executed | Target: 1796779237225504 | Actual: 1796779237225519
+Command 16 executed | Target: 1796779238703441 | Actual: 1796779238703459
+Command 17 executed | Target: 1796779239432786 | Actual: 1796779239432804
+Command 18 executed | Target: 1796779240220518 | Actual: 1796779240220533
+Command 20 executed | Target: 1796779241737331 | Actual: 1796779241732605
+Command 21 executed | Target: 1796779242468917 | Actual: 1796779242468929
+Command 22 executed | Target: 1796779243272369 | Actual: 1796779243272381
+Command 23 executed | Target: 1796779243954750 | Actual: 1796779243954761
+Command 24 executed | Target: 1796779244694863 | Actual: 1796779244691379
+Command 29 executed | Target: 1796779248445221 | Actual: 1796779248445228
+Command 33 executed | Target: 1796779251482132 | Actual: 1796779251482142
+Command 36 executed | Target: 1796779253799169 | Actual: 1796779253797394
+Command 37 executed | Target: 1796779254451608 | Actual: 1796779254451619
+Command 38 executed | Target: 1796779255254850 | Actual: 1796779255254864
+Command 39 executed | Target: 1796779255982439 | Actual: 1796779255977900
+Command 41 executed | Target: 1796779257501569 | Actual: 1796779257501576
+Command 43 executed | Target: 1796779258951244 | Actual: 1796779258954142
+Command 46 executed | Target: 1796779261254775 | Actual: 1796779261254786
+
+Synchronization Results
+-----------------------
+Samples: 375
+Last RTT: 748.017 ms
+Last Offset: 7.2365 ms
+Rolling Offset: 2.2383 ms
+RTT Variance: 845.32216696 ms²
+
+Synchronization completed successfully!
+
+Execution Results
+-----------------------
+Executed commands: 27
+Deadline misses: 21
+Pending commands: 0
+
+Client completed successfully!

@@ -1,0 +1,11 @@
+
+Experiment analysis completed.
+Profile: symmetric_delay
+Input: E:\Books\Fall 26\Networks\Project\-CDDAP-Synchronized-Tactical-Breach-project\experiment_runs_v2\symmetric_delay\run_01_20261209_015730\server_commands.csv
+Command summary: E:\Books\Fall 26\Networks\Project\-CDDAP-Synchronized-Tactical-Breach-project\experiment_runs_v2\symmetric_delay\run_01_20261209_015730\analysis\symmetric_delay_command_summary.csv
+Experiment summary: E:\Books\Fall 26\Networks\Project\-CDDAP-Synchronized-Tactical-Breach-project\experiment_runs_v2\symmetric_delay\run_01_20261209_015730\analysis\symmetric_delay_summary.csv
+
+Summary:
+        profile  total_commands  complete_commands  incomplete_commands  mean_execution_divergence_ms  max_execution_divergence_ms  mean_target_error_ms  mean_absolute_target_error_ms  max_absolute_target_error_ms  total_missing_confirmations  total_confirmed_clients
+symmetric_delay              50                 50                    0                       1.84064                        9.984              -0.48532                        3.05785                         7.597                            0                      200
+

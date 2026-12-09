@@ -8,6 +8,7 @@ profile with a supported OS/network tool before running.
 
 import argparse
 import csv
+import random
 import shutil
 import subprocess
 import sys
@@ -57,6 +58,16 @@ def parse_args():
     parser.add_argument("--repetitions", type=int, default=5)
     parser.add_argument("--commands", type=int, default=50)
     parser.add_argument("--lead-ms", type=int, default=500)
+    parser.add_argument(
+        "--lead-ms-max",
+        type=int,
+        default=None,
+        help=(
+            "If set, every command gets a random lead time between "
+            "--lead-ms and --lead-ms-max (uniform, reproducible with --seed)."
+        )
+    )
+    parser.add_argument("--seed", type=int, default=42)
 
     parser.add_argument(
         "--command-interval",
@@ -180,6 +191,21 @@ def count_csv_rows(path):
         encoding="utf-8"
     ) as handle:
         return max(0, sum(1 for _ in csv.DictReader(handle)))
+
+
+def count_confirmed_rows(path):
+    if not path.exists() or path.stat().st_size == 0:
+        return 0
+
+    with path.open(
+        "r",
+        newline="",
+        encoding="utf-8"
+    ) as handle:
+        return sum(
+            1 for row in csv.DictReader(handle)
+            if row.get("status") == "confirmed"
+        )
 
 
 def run_one(args, output_root, repetition):
@@ -321,18 +347,35 @@ def run_one(args, output_root, repetition):
             f"with {args.lead_ms}ms lead time..."
         )
 
+        rng = random.Random(args.seed + repetition)
+        lead_log = (run_dir / "lead_times.csv").open(
+            "w", newline="", encoding="utf-8"
+        )
+        lead_writer = csv.writer(lead_log)
+        lead_writer.writerow(["seq_num", "lead_ms"])
+
         for command_index in range(args.commands):
 
             if server.poll() is not None:
+                lead_log.close()
                 raise ExperimentError(
                     "Server stopped while sending commands."
                 )
 
-            server.stdin.write(f"send {args.lead_ms}\n")
+            lead_ms = (
+                rng.randint(args.lead_ms, args.lead_ms_max)
+                if args.lead_ms_max
+                else args.lead_ms
+            )
+            lead_writer.writerow([command_index + 1, lead_ms])
+
+            server.stdin.write(f"send {lead_ms}\n")
             server.stdin.flush()
 
             if command_index + 1 < args.commands:
                 time.sleep(args.command_interval)
+
+        lead_log.close()
 
         expected_rows = args.commands * CLIENT_COUNT
 
@@ -369,6 +412,7 @@ def run_one(args, output_root, repetition):
             )
 
         row_count = count_csv_rows(raw_csv)
+        confirmed_count = count_confirmed_rows(raw_csv)
 
         if row_count == 0:
             raise ExperimentError(
@@ -408,17 +452,22 @@ def run_one(args, output_root, repetition):
             "run": repetition,
             "commands_requested": args.commands,
             "server_csv_rows": row_count,
+            "confirmed_rows": confirmed_count,
+            "missing_rows": row_count - confirmed_count,
             "expected_csv_rows": expected_rows,
             "run_directory": str(run_dir),
+            # A run is complete only when every client confirmed every
+            # command. Rows with status "missing" do not count.
             "status": (
                 "complete"
-                if row_count == expected_rows
+                if confirmed_count == expected_rows
                 else "partial"
             )
         }
 
         print(
-            f"Run finished: {row_count}/{expected_rows} result rows."
+            f"Run finished: {confirmed_count}/{expected_rows} "
+            f"confirmed ({row_count} result rows)."
         )
 
         return result
@@ -449,6 +498,12 @@ def main():
 
     if not MIN_LEAD_MS <= args.lead_ms <= MAX_LEAD_MS:
         print("ERROR: lead time must be between 300 and 1000 ms.")
+        return 2
+
+    if args.lead_ms_max is not None and not (
+        args.lead_ms <= args.lead_ms_max <= MAX_LEAD_MS
+    ):
+        print("ERROR: --lead-ms-max must be between --lead-ms and 1000.")
         return 2
 
     if args.command_interval < 0:
@@ -488,8 +543,15 @@ def main():
             exist_ok=True
         )
 
+        # Append instead of overwrite, so runs made in separate
+        # invocations are not lost from the summary.
+        write_header = (
+            not summary_path.exists()
+            or summary_path.stat().st_size == 0
+        )
+
         with summary_path.open(
-            "w",
+            "a",
             newline="",
             encoding="utf-8"
         ) as handle:
@@ -499,7 +561,9 @@ def main():
                 fieldnames=list(results[0].keys())
             )
 
-            writer.writeheader()
+            if write_header:
+                writer.writeheader()
+
             writer.writerows(results)
 
         print("\nAll requested runs finished.")
