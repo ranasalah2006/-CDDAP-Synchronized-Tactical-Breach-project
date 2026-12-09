@@ -1,0 +1,11 @@
+
+Experiment analysis completed.
+Profile: baseline
+Input: E:\Books\Fall 26\Networks\Project\-CDDAP-Synchronized-Tactical-Breach-project\experiment_runs_skew\baseline\run_01_20261209_040015\server_commands.csv
+Command summary: E:\Books\Fall 26\Networks\Project\-CDDAP-Synchronized-Tactical-Breach-project\experiment_runs_skew\baseline\run_01_20261209_040015\analysis\baseline_command_summary.csv
+Experiment summary: E:\Books\Fall 26\Networks\Project\-CDDAP-Synchronized-Tactical-Breach-project\experiment_runs_skew\baseline\run_01_20261209_040015\analysis\baseline_summary.csv
+
+Summary:
+ profile  total_commands  complete_commands  incomplete_commands  mean_execution_divergence_ms  max_execution_divergence_ms  mean_target_error_ms  mean_absolute_target_error_ms  max_absolute_target_error_ms  total_missing_confirmations  total_confirmed_clients
+baseline              50                 50                    0                       0.57526                        1.623              0.096735                       0.245295                         1.864                            0                      200
+

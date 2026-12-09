@@ -68,6 +68,17 @@ def parse_args():
         )
     )
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--skew-ms",
+        type=float,
+        nargs=4,
+        default=None,
+        metavar=("C1", "C2", "C3", "C4"),
+        help=(
+            "Artificial clock skew (ms) for clients 1-4, passed to "
+            "client.py --skew-ms. Example: --skew-ms 0 37 -25 60"
+        )
+    )
 
     parser.add_argument(
         "--command-interval",
@@ -299,7 +310,11 @@ def run_one(args, output_root, repetition):
                     str(client_duration),
                     "--output-dir",
                     str(client_output)
-                ],
+                ] + (
+                    ["--skew-ms", str(args.skew_ms[client_id - 1])]
+                    if args.skew_ms
+                    else []
+                ),
                 cwd=CDDAP_DIR,
                 stdout=client_log,
                 stderr=subprocess.STDOUT,
