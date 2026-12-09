@@ -1,81 +1,111 @@
-# CDDAP — Coordinated Deadline-Driven Action Protocol
+CDDAP – Synchronized Tactical Breach
+A Python-based client/server networking prototype that uses UDP messaging and clock synchronization to coordinate multiple clients. The project implements client registration, data exchange, and timestamp-based synchronization between clients and a central server.
+Project status: Registration, DATA messaging, and clock synchronization (SYNC_REQ / SYNC_RESP) are implemented. Coordinated future execution (EXECUTE_AT), deadline buffering, late-action rejection, and ACTION_CONFIRM remain planned/future work unless completed in a later project update.
 
-CSE361 Computer Networks — Project 3 (Synchronized Tactical Breach)
+Features
+- UDP client/server communication on port 5005.
+- Binary packet format with a fixed 16-byte header.
+- Client registration using INIT / INIT_ACK.
+- Data exchange using DATA / DATA_ACK.
+- Clock synchronization using SYNC_REQ / SYNC_RESP.
+- Four-client registration capacity in the current server configuration.
+- Duplicate synchronization sequence detection and rejection.
+- Rejection of synchronization requests from unregistered clients.
+- Client-side RTT and clock-offset estimation.
+- Unit and manual tests for protocol validation and synchronization behavior.
+Architecture
+The system has three main parts:
+- Server (CDDAP/server.py): receives UDP packets, manages registered clients, dispatches INIT/DATA/SYNC requests, and logs activity.
+- Server synchronization (CDDAP/server_sync.py): validates synchronization requests, captures server receive/send timestamps (T2 and T3), and sends SYNC_RESP.
+- Client synchronization (CDDAP/client_sync.py): periodically sends synchronization requests, processes responses, and calculates RTT and clock offset.
+The shared packet definitions and serialization/validation logic are in CDDAP/protocol.py.
+Protocol overview
+All multi-byte header fields use network byte order (big-endian).
+Field	Size
+Timestamp	8 bytes
+Sequence number	4 bytes
+Message type	1 byte
+Action command	1 byte
+Payload length	2 bytes
+Total header	16 bytes
 
-## Project Files (`CDDAP/`)
 
-| File | Description |
-| --- | --- |
-| `protocol.py` | Shared 16-byte binary header (`!QIBBH`), pack/unpack functions |
-| `server.py` | UDP server: client registration (INIT) and DATA exchange |
-| `client.py` | UDP client: `python client.py <client_id>` (client_id = 1 to 4) |
-| `test_protocol.py` | Unit tests for the packet format |
-| `test_server.py` | Server test: registers 4 clients and checks INIT_ACK / DATA_ACK |
-| `run_baseline.py` | Automated Baseline (LAN) test script |
-| `parse_server_log.py` | Converts `server.log` into `packets.csv` |
-| `mini_rfc.md` | Mini-RFC draft (sections 1–3) |
+The packet header format is !QIBBH. The maximum payload is 256 bytes.
+Message	Type	Purpose
+INIT	1	Register a client
+DATA	2	Send client data
+INIT_ACK	3	Acknowledge registration
+DATA_ACK	4	Acknowledge data
+SYNC_REQ	5	Request clock synchronization
+SYNC_RESP	6	Return synchronization timestamps
+EXECUTE_AT	7	Defined for coordinated execution
+ACTION_CONFIRM	8	Defined for action confirmation
 
-## Running the Baseline Test (Phase 1)
 
-**Requirements:** Python 3, Wireshark with Npcap (loopback support enabled).
+A synchronization response carries the three timestamps T1, T2, and T3 in its payload. The client records T4 when it receives the response.
 
-**Steps:**
+The client can calculate:
+RTT    = (T4 - T1) - (T3 - T2)
+Offset = ((T2 - T1) + (T3 - T4)) / 2
+The offset estimates server time minus client time.
+Requirements
+- Python 3
+- Git (to clone the repository)
+The project uses Python's standard library for its core networking and synchronization implementation. No third-party package installation is expected for the core scripts.
+Getting started
+Clone the repository:
+git clone https://github.com/ranasalah2006/-CDDAP-Synchronized-Tactical-Breach-project.git
+cd -CDDAP-Synchronized-Tactical-Breach-project
+Open a terminal in the CDDAP directory:
+cd CDDAP
+Run the server
+Start the server first:
+python server.py
+The server listens on UDP port 5005. Keep this terminal running.
+Run a client
+Open another terminal in the same CDDAP directory and run a client with an ID from 1 to 4:
+python client.py 1
+Run additional clients in separate terminals using IDs 2, 3, and 4. The current client script performs registration, sends a data message, and then collects synchronization samples.
 
-1. Open a terminal in the `CDDAP` folder.
-2. In Wireshark, start capturing on **Adapter for loopback traffic capture**
-   and apply the display filter `udp.port == 5005`.
-3. Run:
-
-   ```
-   python run_baseline.py 1 42
-   ```
-
-   Arguments: number of runs, seed.
-4. Stop the capture and export the displayed packets as pcap to
-   `results/baseline_<timestamp>_seed42/run1/capture.pcap`.
-
-**What each run does (test plan):**
-
-| Step | Test | Pass condition |
-| --- | --- | --- |
-| 1 | `python -m unittest test_protocol` | all 21 unit tests pass |
-| 2 | Fresh server + `client.py 1..4` in parallel | every client prints `Client completed successfully!` |
-| 3 | Fresh server + `python test_server.py` | `ALL SERVER TESTS PASSED!` |
-| 4 | Event check on each server log (steps 2 and 3) | exactly **16 events**: 4 × INIT, 4 × INIT_ACK, 4 × DATA, 4 × DATA_ACK, and no WARNING lines |
-
-The baseline prints `BASELINE: PASS` only if all four steps pass. If any client fails,
-or the server logs fewer, more, or different events than expected, it prints `BASELINE: FAIL`.
-Steps 2 and 3 each use a new server so their client IDs (1–4) do not clash.
-
-**Expected output:**
-
-```
-    4 clients: PASS | events: 16/16 (INIT=4, INIT_ACK=4, DATA=4, DATA_ACK=4) OK
-    test_server.py: PASS | events: 16/16 (INIT=4, INIT_ACK=4, DATA=4, DATA_ACK=4) OK
-BASELINE: PASS
-```
-
-The Wireshark capture therefore shows **32 packets**: 16 from the clients and 16 from `test_server.py`.
-
-**Running the tests manually (optional):**
-
-```
-python -m unittest test_protocol -v
-python server.py              # terminal 1
-python test_server.py         # terminal 2
-python client.py 1            # or run clients 1-4 (restart the server first)
-```
-
-**Each results folder contains:**
-
-- `summary.csv` — one row per run (each test status, event counts, duration, final result)
-- `env.txt` — OS, Python version, seed and settings used
-- `run1/unit_tests.txt` — unit test results
-- `run1/client1_output.txt` … `client4_output.txt` — client outputs
-- `run1/clients_server.log`, `run1/clients_packets.csv` — server events for the 4-client test
-- `run1/server_test_output.txt`, `run1/server_test_server.log`, `run1/server_test_packets.csv` — server test
-- `run1/capture.pcap` — Wireshark capture
-
+For clients on different computers, update the server address in the client configuration from the loopback address (127.0.0.1) to the server computer's reachable IP address. Ensure UDP port 5005 is allowed by the host firewall.
+Running tests
+Run the unit test modules from inside CDDAP:
+python -m unittest test_client_sync test_protocol test_sync -v
+The project development run completed 46 unit tests successfully. Manual UDP integration scripts are also provided:
+python test_sync_registered.py
+python test_sync_duplicate.py
+python test_sync_unregistered.py
+python test_sync_manual.py
+These manual scripts require the server to be running first. Run them individually and allow the server to finish starting before launching each test. The four-client integration test is available as test_four_clients.py; consult the script before running it to follow its launch requirements.
+Project structure
+repository/
+├── README.md
+├── README.txt
+├── .gitignore
+└── CDDAP/
+    ├── client.py
+    ├── client_sync.py
+    ├── protocol.py
+    ├── server.py
+    ├── server_sync.py
+    ├── sync.py
+    ├── mini_rfc.md
+    ├── test_client_sync.py
+    ├── test_protocol.py
+    ├── test_sync.py
+    ├── test_four_clients.py
+    ├── test_sync_duplicate.py
+    ├── test_sync_manual.py
+    ├── test_sync_registered.py
+    └── test_sync_unregistered.py
+Documentation
+See [mini_rfc.md](CDDAP/mini_rfc.md) for the protocol specification, packet details, synchronization flow, and implementation status.
+Team and contributions
+This is a collaborative academic networking project. Contributions are organized by project roles, including protocol design, server-side synchronization, client-side synchronization, and integration/testing. Refer to the repository's commit history and pull requests for the exact contribution history.
+Limitations and future work
+- UDP does not guarantee delivery, ordering, or duplicate suppression; the application handles selected cases at the protocol level.
+- Clock offset estimates can be affected by network delay asymmetry.
+- Coordinated execution scheduling, deadline buffering, late-action handling, and end-to-end action confirmation are future extensions unless implemented in a later version.
 ## Demo Video
 
 [Watch the Phase 1 Demo Video](https://drive.google.com/file/d/11bZqfq7sQS8JZVUex3vzFRM_FjaakCVn/view?usp=sharing)
