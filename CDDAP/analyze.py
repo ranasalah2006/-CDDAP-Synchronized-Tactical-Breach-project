@@ -290,6 +290,7 @@ def analyze_run(run_dir, scenario):
         "late_dropped": late_ok,
         "consistency_errors": consistency_errors,
         "server": server,
+        "true_time": has_local,
         "client_stats": client_stats,
         "command_rows": command_rows,
         "notes": notes,
@@ -352,7 +353,10 @@ def evaluate(run):
         return "FAIL", f"server is missing {server['missing_confirmations']} ACTION_CONFIRMs"
 
     worst = run[rule["metric"]]["max"]
-    if server and server[rule["metric"]]["max"] is not None:
+    # The server only knows the time each client CLAIMS (its estimate of server
+    # time), so it is used only when the clients' true time (local_time_us) is
+    # not available. Both values are still written to runs.csv.
+    if server and not run.get("true_time") and server[rule["metric"]]["max"] is not None:
         worst = max(v for v in (worst, server[rule["metric"]]["max"]) if v is not None)
     limit = rule["limit_ms"]
     label = "max divergence" if rule["metric"] == "divergence" else "max target error"
