@@ -47,6 +47,7 @@ client executions). We report min / median / max over the 5 runs. A
 | Symmetric Delay | `delay 50ms` | Clumsy Lag 50 ms, inbound + outbound | `tc qdisc add dev lo root netem delay 50ms` |
 | High Jitter | `delay 40ms 20ms` | Clumsy Lag 40 ms + Jitter 80 ms, inbound + outbound | `tc qdisc add dev lo root netem delay 40ms 20ms` |
 | Bursty Loss | `loss 5% burst` | `burst_loss.py`: drops 10 consecutive packets out of every 200 (5 % average) | `tc qdisc add dev lo root netem loss 5% 10%` |
+| Clock skew (extra) | none | none; clients started with `--skew-ms 0 37 -25 60` | same |
 | Late packets (extra) | delay + loss | Clumsy Lag 300 + Jitter 80, Drop 5 % turned on after registration; lead 300-500 ms, seed 42 | `netem delay 300ms 80ms loss 5%` |
 
 Clumsy filter: `udp.DstPort == 5005 or udp.SrcPort == 5005`. Remove the
@@ -60,7 +61,7 @@ to the settings.
 | Metric | Definition | Source |
 |---|---|---|
 | `execution_divergence_ms` | latest - earliest execution of one command over the 4 clients (complete commands only) | server CSV / client CSV |
-| target-time error | `actual_time_us - execute_at_us` per client | server CSV |
+| target-time error | `|true execution time - execute_at_us|` per client, true time = `local_time_us - skew` | client execution CSV |
 | `calculated_clock_offset` | NTP offset `((T2-T1)+(T3-T4))/2`, rolling average of 5 | client sync CSV |
 | `rtt_variance` / jitter | variance (std. dev.) of RTT samples | client sync CSV |
 | `deadline_miss_count` | EXECUTE_AT received after its target time, dropped and logged `late_command` | client execution CSV |
@@ -75,15 +76,43 @@ to the settings.
 | High Jitter | execution within ±25 ms (rolling offset) | max abs. target error ≤ 25 ms |
 | Bursty Loss | late packets identified and dropped | every EXECUTE_AT with `received ≥ target` is dropped and counted, none executed |
 
+Decision rules (implemented in `CDDAP/analyze.py`, the single source of the
+reported numbers):
+
+- A run with fewer than 4 clients reporting is a FAIL.
+- In scenarios without loss, a command that is not executed and confirmed by
+  all 4 clients is a FAIL.
+- Bursty Loss is a PASS only if every `EXECUTE_AT` with `received ≥ target`
+  was dropped and logged, and no on-time command was dropped.
+- A Bursty Loss run in which no packet arrived late is **N/A**: the late-drop
+  path was not exercised, so the criterion cannot be claimed from that run.
+- A scenario passes only if all of its runs pass (N/A runs do not count as
+  failures).
+
 ## 6.6 Results (5 runs per scenario, min / median / max over runs)
 
-| Scenario | Measured RTT median (sd) | Median divergence | Max divergence | Max abs. target error | Completion | Verdict |
+Produced by `CDDAP/analyze.py` (true execution time). Measured RTT and
+completion come from the same runs' sync and server CSVs.
+
+| Scenario | Measured RTT median (sd) | Median divergence | Max divergence | Max abs. target error (true time) | Completion | Verdict |
 |---|---|---|---|---|---|---|
-| Baseline | 0.45 ms (0.98) | 0.18 / 0.45 / 0.54 ms | 1.61 / 1.77 / 1.93 ms | 1.63 / 1.82 / 10.01 ms | 100 % | PASS 5/5 |
-| Symmetric Delay | 150.3 ms (12.9) | 1.05 / 1.82 / 5.74 ms | 9.16 / 9.98 / 15.42 ms | 7.00 / 8.93 / 10.26 ms | 100 % | PASS 5/5 |
-| High Jitter | 202.1 ms (30.7) | 9.13 / 11.47 / 12.56 ms | 23.64 / 26.87 / 35.27 ms | 16.18 / 19.21 / 28.49 ms | 100 % | 4/5 (run 1: 28.49 ms) |
-| Bursty Loss | 1.13 ms (1.12) | 0.15 / 0.36 / 0.47 ms | 0.96 / 1.86 / 2.80 ms | 0.74 / 1.50 / 3.45 ms | 76 / 80 / 88 % | no late packets in these runs |
-| Late packets (1 run) | 755 ms (30.1) | - | - | - | 17/50 complete | 78/78 late commands dropped, 0 executed late: PASS |
+| Baseline | 0.45 ms (0.98) | 0.41 / 0.45 / 0.63 ms | 1.40 / 1.72 / 1.95 ms | 1.47 / 1.74 / 9.74 ms | 100 % | PASS 5/5 |
+| Symmetric Delay | 150.3 ms (12.9) | 1.42 / 1.94 / 5.57 ms | 8.65 / 12.32 / 18.86 ms | 10.77 / 11.39 / 14.54 ms | 100 % | PASS 5/5 |
+| High Jitter | 202.1 ms (30.7) | 10.93 / 12.94 / 13.80 ms | 25.30 / 30.26 / 34.28 ms | 20.50 / 23.63 / 24.47 ms | 100 % | PASS 5/5 |
+| Bursty Loss | 1.13 ms (1.12) | 0.27 / 0.46 / 0.68 ms | 1.00 / 1.82 / 3.10 ms | 0.76 / 1.21 / 3.45 ms | 76 / 80 / 88 % | N/A (no late packets) |
+| Baseline + clock skew 0/37/-25/60 ms (1 run) | 0.46-0.70 ms (per client) | 0.58 ms | 1.62 ms | 1.60 ms | 100 % | PASS (offset errors ≤ 0.07 ms) |
+| Late packets (1 run) | 755 ms (30.1) | - | - | - | 17/50 complete | PASS: 78/78 late commands dropped, 0 executed late |
+
+The verdict uses the true execution time. The server-side value (the
+clients' own estimate of server time) is kept in `runs.csv` for reference.
+In High Jitter run 1 the server-side maximum target error is 28.49 ms, but the
+true maximum is 24.25 ms. Under jitter the client keeps updating its rolling
+offset, so its estimate at the moment of execution can be a few ms off the
+real time. This run, and High Jitter overall (worst 24.47 ms), is close to
+the 25 ms limit. In Symmetric Delay the true target errors (up to 14.54 ms)
+are larger than the server-side ones (up to 10.26 ms) because of the offset
+bias described in 6.7. Note that the High Jitter impairment (Clumsy Lag 40 +
+Jitter 80, RTT sd ≈ 31 ms) is harsher than netem `delay 40ms 20ms`.
 
 Late-packet run, fraction dropped by lead time (4 clients × 50 commands):
 lead 300-349 ms: 71/72 late; 350-399 ms: 7/25; 400-499 ms: 0/92. The
@@ -94,6 +123,51 @@ Bursty Loss, where the missing confirmations came from (runs 1-5):
 EXECUTE_AT lost 8/17/20/16/15, ACTION_CONFIRM lost 10/20/14/20/14. In other
 words, 40-60 % of "missing" commands were executed but their confirmation was
 lost (ACTION_CONFIRM is not retransmitted).
+
+## 6.7 Limitations of the method
+
+**Loss alone produces no late packets.** Packet loss discards packets; it
+does not delay them, and CDDAP does not retransmit `EXECUTE_AT`. A command
+either arrives on time or never arrives. That is why the five Bursty Loss
+runs are N/A, and why a separate late-packet run (delay + loss, variable lead
+300-500 ms) was needed to exercise the late-drop path.
+
+**Asymmetric delay biases the offset.** The offset formula
+`((T2 - T1) + (T3 - T4)) / 2` assumes equal forward and return delays. If
+they differ, the computed offset is off by `(forward - return) / 2`.
+`test_client_sync.py` (`test_asymmetric_delay_biases_offset`) shows a +20 ms
+bias for 40 ms forward / 0 ms return. The Symmetric Delay runs show the same
+effect in real data: the measured offset is about -4 ms although the true
+offset is 0, so Clumsy delayed the two directions about 8 ms differently.
+No method based on round-trip timestamps can remove this bias without extra
+information about the path.
+
+**No artificial clock skew in the scenario runs.** All scenario runs use
+skew = 0, so they show that synchronization adds no error, but not that the
+offset corrects a wrong clock. Evidence for that comes from
+`test_client_sync.py` (skews +37, -25 and +60 ms recovered to within 2 ms)
+and from one end-to-end Baseline run with skews 0 / +37 / -25 / +60 ms
+(`experiment_runs_skew/baseline/run_01_20261209_040015`, 50 commands,
+`--skew-ms 0 37 -25 60`). In that run the calculated offsets were
++0.065 / -36.979 / +25.011 / -59.988 ms, i.e. offset errors of
+0.065 / 0.021 / 0.011 / 0.012 ms. All 200 executions were confirmed, with a
+max divergence of 1.62 ms and a max true target error of 1.60 ms: PASS.
+A skew of up to 60 ms is fully corrected by the offset.
+
+**No retransmission of control messages.** `ACTION_CONFIRM` is sent once.
+In Bursty Loss, 40-60 % of the "missing" confirmations belong to commands
+that were in fact executed. Registration (`INIT`) is also sent once, with a
+3 s timeout, so a lost INIT or INIT_ACK stops that client.
+
+**Windows impairment tool.** Clumsy on loopback does not map 1:1 to netem.
+Lag 50 gave ~150 ms RTT, so we report measured RTT next to each setting
+(see 6.3).
+
+**Single machine.** All processes share one CPU and one clock. This gives an
+exact true-time reference, but operating-system scheduling delays add to the
+measured divergence (for example, Baseline run 1 command 40, where all four
+clients ran about 10 ms late together), and clock drift between different
+physical machines is not included.
 
 # 7. Example Use Case Walkthrough
 
