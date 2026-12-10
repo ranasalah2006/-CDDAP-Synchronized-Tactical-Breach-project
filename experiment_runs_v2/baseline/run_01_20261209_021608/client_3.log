@@ -1,0 +1,75 @@
+INIT sent
+Registration successful!
+DATA sent
+DATA acknowledged!
+
+Clock synchronization started...
+Client executor started...
+Command 1 executed | Target: 1796775372099756 | Actual: 1796775372098871
+Command 2 executed | Target: 1796775372850180 | Actual: 1796775372850428
+Command 3 executed | Target: 1796775373601187 | Actual: 1796775373601232
+Command 4 executed | Target: 1796775374351690 | Actual: 1796775374351883
+Command 5 executed | Target: 1796775375102582 | Actual: 1796775375102813
+Command 6 executed | Target: 1796775375852969 | Actual: 1796775375852707
+Command 7 executed | Target: 1796775376603534 | Actual: 1796775376604160
+Command 8 executed | Target: 1796775377356761 | Actual: 1796775377356785
+Command 9 executed | Target: 1796775378107255 | Actual: 1796775378107195
+Command 10 executed | Target: 1796775378857612 | Actual: 1796775378857681
+Command 11 executed | Target: 1796775379608097 | Actual: 1796775379607827
+Command 12 executed | Target: 1796775380358755 | Actual: 1796775380358735
+Command 13 executed | Target: 1796775381109371 | Actual: 1796775381110711
+Command 14 executed | Target: 1796775381859808 | Actual: 1796775381859374
+Command 15 executed | Target: 1796775382610426 | Actual: 1796775382610472
+Command 16 executed | Target: 1796775383361081 | Actual: 1796775383361092
+Command 17 executed | Target: 1796775384111492 | Actual: 1796775384111496
+Command 18 executed | Target: 1796775384862569 | Actual: 1796775384862937
+Command 19 executed | Target: 1796775385612919 | Actual: 1796775385613330
+Command 20 executed | Target: 1796775386363369 | Actual: 1796775386363185
+Command 21 executed | Target: 1796775387113671 | Actual: 1796775387114021
+Command 22 executed | Target: 1796775387864286 | Actual: 1796775387864002
+Command 23 executed | Target: 1796775388614873 | Actual: 1796775388615497
+Command 24 executed | Target: 1796775389365996 | Actual: 1796775389366115
+Command 25 executed | Target: 1796775390115988 | Actual: 1796775390116071
+Command 26 executed | Target: 1796775390866922 | Actual: 1796775390867853
+Command 27 executed | Target: 1796775391617325 | Actual: 1796775391617324
+Command 28 executed | Target: 1796775392368058 | Actual: 1796775392367924
+Command 29 executed | Target: 1796775393118773 | Actual: 1796775393118930
+Command 30 executed | Target: 1796775393878846 | Actual: 1796775393878765
+Command 31 executed | Target: 1796775394629626 | Actual: 1796775394629408
+Command 32 executed | Target: 1796775395380395 | Actual: 1796775395380956
+Command 33 executed | Target: 1796775396131023 | Actual: 1796775396130754
+Command 34 executed | Target: 1796775396882869 | Actual: 1796775396882667
+Command 35 executed | Target: 1796775397636843 | Actual: 1796775397636659
+Command 36 executed | Target: 1796775398389050 | Actual: 1796775398389441
+Command 37 executed | Target: 1796775399139233 | Actual: 1796775399140099
+Command 38 executed | Target: 1796775399891755 | Actual: 1796775399891145
+Command 39 executed | Target: 1796775400642117 | Actual: 1796775400643263
+Command 40 executed | Target: 1796775401392489 | Actual: 1796775401392471
+Command 41 executed | Target: 1796775402143202 | Actual: 1796775402142797
+Command 42 executed | Target: 1796775402893460 | Actual: 1796775402893581
+Command 43 executed | Target: 1796775403647496 | Actual: 1796775403647420
+Command 44 executed | Target: 1796775404399739 | Actual: 1796775404399796
+Command 45 executed | Target: 1796775405150875 | Actual: 1796775405151497
+Command 46 executed | Target: 1796775405901662 | Actual: 1796775405901927
+Command 47 executed | Target: 1796775406656657 | Actual: 1796775406656777
+Command 48 executed | Target: 1796775407409235 | Actual: 1796775407409197
+Command 49 executed | Target: 1796775408169589 | Actual: 1796775408171628
+Command 50 executed | Target: 1796775408922236 | Actual: 1796775408922262
+
+Synchronization Results
+-----------------------
+Samples: 427
+Last RTT: 0.375 ms
+Last Offset: 0.0005 ms
+Rolling Offset: 0.15569999999999998 ms
+RTT Variance: 0.1347316 ms²
+
+Synchronization completed successfully!
+
+Execution Results
+-----------------------
+Executed commands: 50
+Deadline misses: 0
+Pending commands: 0
+
+Client completed successfully!

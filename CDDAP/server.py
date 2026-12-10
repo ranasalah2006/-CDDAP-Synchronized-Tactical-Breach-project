@@ -15,14 +15,15 @@ from protocol import (
     INIT_ACK,
     DATA_ACK,
     SYNC_REQ,
+    ACTION_CONFIRM,
     NO_OP,
     current_timestamp_us,
     pack_message,
     unpack_message,
-     pack_sync_response,
 )
 
 from server_sync import handle_sync
+from server_commands import ServerCommandCoordinator
 
 
 # Server configuration
@@ -189,7 +190,13 @@ def handle_data(message, address, server_socket):
     )
 
 
-def process_packet(packet, address, server_socket, t2):
+def process_packet(
+    packet,
+    address,
+    server_socket,
+    t2,
+    command_coordinator,
+):
     """Process an incoming packet in a separate thread."""
 
     try:
@@ -229,6 +236,22 @@ def process_packet(packet, address, server_socket, t2):
                 logger,
             )
 
+        elif message["msg_type"] == ACTION_CONFIRM:
+
+            result = command_coordinator.handle_action_confirm(
+                packet,
+                address,
+                clients,
+                clients_lock,
+            )
+
+            logger.info(
+                "ACTION_CONFIRM processing result: %s | Address: %s | Seq: %d",
+                result,
+                address,
+                message["seq_num"],
+            )
+
         else:
             logger.warning(
                 "Unexpected message type: %s | %s",
@@ -249,6 +272,73 @@ def process_packet(packet, address, server_socket, t2):
             address,
         )
 
+def command_terminal(command_coordinator, server_socket, shutdown_event):
+    """Read commands from the server terminal."""
+
+    print("\nServer commands:")
+    print("send [delay_ms] - Send EXECUTE_AT to all clients")
+    print("quit            - Stop the server")
+
+    while not shutdown_event.is_set():
+
+        try:
+            command = input("\nCDDAP> ").strip().lower()
+
+        except EOFError:
+            shutdown_event.set()
+            break
+
+        if command == "quit":
+            logger.info("Shutdown requested from terminal")
+            shutdown_event.set()
+            break
+
+        elif command == "send" or command.startswith("send "):
+
+            parts = command.split()
+
+            if len(parts) == 1:
+                delay_ms = 500
+
+            elif len(parts) == 2:
+                try:
+                    delay_ms = int(parts[1])
+                except ValueError:
+                    print("Invalid delay. Use a number in milliseconds.")
+                    continue
+
+            else:
+                print("Usage: send [delay_ms]")
+                continue
+
+            try:
+                with clients_lock:
+                    registered_count = len(clients)
+
+                if registered_count != MAX_CLIENTS:
+                    print(
+                        f"Waiting for clients: "
+                        f"{registered_count}/{MAX_CLIENTS}"
+                    )
+                    continue
+
+                seq_num = command_coordinator.send_execute_at(
+                    server_socket,
+                    clients,
+                    clients_lock,
+                    delay_ms=delay_ms,
+                )
+
+                print(f"Command sent successfully. Sequence: {seq_num}")
+
+            except (ValueError, RuntimeError, OverflowError) as error:
+                print("Cannot send command:", error)
+
+        elif command == "":
+            continue
+
+        else:
+            print("Unknown command. Use send or quit.")
 
 def start_server():
     """Create and run the UDP server."""
@@ -258,31 +348,74 @@ def start_server():
         socket.SOCK_DGRAM,
     )
 
+    shutdown_event = threading.Event()
+
+    command_coordinator = ServerCommandCoordinator(
+        logger=logger
+    )
+
     try:
         server_socket.bind((HOST, PORT))
+        server_socket.settimeout(0.5)
 
         logger.info("CDDAP UDP Server started")
         logger.info("Listening on %s:%d", HOST, PORT)
         logger.info("Maximum supported clients: %d", MAX_CLIENTS)
 
-        while True:
-            packet, address = server_socket.recvfrom(65535)
+        # Start terminal command handler.
+        terminal_thread = threading.Thread(
+            target=command_terminal,
+            args=(
+                command_coordinator,
+                server_socket,
+                shutdown_event,
+            ),
+            daemon=True,
+        )
 
-            # Capture server receive timestamp
+        terminal_thread.start()
+
+        while not shutdown_event.is_set():
+
+            try:
+                packet, address = server_socket.recvfrom(65535)
+
+            except socket.timeout:
+                command_coordinator.finalize_expired_commands()
+                continue
+
+            except ConnectionResetError:
+                logger.warning(
+                    "UDP connection reset by remote host. Continuing server..."
+                )
+                command_coordinator.finalize_expired_commands()
+                continue
+
+            # Capture server receive timestamp.
             t2 = current_timestamp_us()
 
             thread = threading.Thread(
                 target=process_packet,
-                args=(packet, address, server_socket, t2),
+                args=(
+                    packet,
+                    address,
+                    server_socket,
+                    t2,
+                    command_coordinator,
+                ),
                 daemon=True,
             )
 
             thread.start()
 
+            # Check for expired commands.
+            command_coordinator.finalize_expired_commands()
+
     except KeyboardInterrupt:
         logger.info("Server shutting down...")
 
     finally:
+        shutdown_event.set()
         server_socket.close()
         logger.info("Server stopped")
 

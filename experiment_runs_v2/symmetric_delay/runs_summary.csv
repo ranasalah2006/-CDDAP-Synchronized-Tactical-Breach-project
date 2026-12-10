@@ -1,0 +1,6 @@
+profile,run,commands_requested,server_csv_rows,confirmed_rows,missing_rows,expected_csv_rows,run_directory,status
+symmetric_delay,1,50,200,200,0,200,E:\Books\Fall 26\Networks\Project\-CDDAP-Synchronized-Tactical-Breach-project\experiment_runs_v2\symmetric_delay\run_01_20261209_014909,complete
+symmetric_delay,1,50,200,200,0,200,E:\Books\Fall 26\Networks\Project\-CDDAP-Synchronized-Tactical-Breach-project\experiment_runs_v2\symmetric_delay\run_01_20261209_015508,complete
+symmetric_delay,1,50,200,200,0,200,E:\Books\Fall 26\Networks\Project\-CDDAP-Synchronized-Tactical-Breach-project\experiment_runs_v2\symmetric_delay\run_01_20261209_015730,complete
+symmetric_delay,2,50,200,200,0,200,E:\Books\Fall 26\Networks\Project\-CDDAP-Synchronized-Tactical-Breach-project\experiment_runs_v2\symmetric_delay\run_02_20261209_015858,complete
+symmetric_delay,3,50,200,200,0,200,E:\Books\Fall 26\Networks\Project\-CDDAP-Synchronized-Tactical-Breach-project\experiment_runs_v2\symmetric_delay\run_03_20261209_020029,complete

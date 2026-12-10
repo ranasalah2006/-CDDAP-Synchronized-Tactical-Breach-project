@@ -1,0 +1,11 @@
+
+Experiment analysis completed.
+Profile: packet_loss
+Input: E:\Books\Fall 26\Networks\Project\-CDDAP-Synchronized-Tactical-Breach-project\experiment_runs_v2\bursty_loss\run_01_20261209_024608\server_commands.csv
+Command summary: E:\Books\Fall 26\Networks\Project\-CDDAP-Synchronized-Tactical-Breach-project\experiment_runs_v2\bursty_loss\run_01_20261209_024608\analysis\packet_loss_command_summary.csv
+Experiment summary: E:\Books\Fall 26\Networks\Project\-CDDAP-Synchronized-Tactical-Breach-project\experiment_runs_v2\bursty_loss\run_01_20261209_024608\analysis\packet_loss_summary.csv
+
+Summary:
+    profile  total_commands  complete_commands  incomplete_commands  mean_execution_divergence_ms  max_execution_divergence_ms  mean_target_error_ms  mean_absolute_target_error_ms  max_absolute_target_error_ms  total_missing_confirmations  total_confirmed_clients
+packet_loss              50                 38                   12                      0.902553                        5.145              0.222571                       0.372369                         4.651                           32                      168
+
