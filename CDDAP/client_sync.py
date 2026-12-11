@@ -40,7 +40,7 @@ from protocol import (
 from sync import RollingAverage, RTTVariance, calculate_offset, calculate_rtt
 
 DEFAULT_INTERVAL_S = 0.2       # send a SYNC_REQ every 200 ms
-DEFAULT_WINDOW = 5             # rolling-average / RTT-variance window
+DEFAULT_WINDOW = 30             # rolling-average / RTT-variance window
 PENDING_TIMEOUT_US = 2_000_000 # forget a SYNC_REQ with no reply after 2 s (lost)
 
 CSV_COLUMNS = [
