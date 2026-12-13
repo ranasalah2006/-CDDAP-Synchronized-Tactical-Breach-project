@@ -1,0 +1,2 @@
+scenario,runs,runs_passed,verdict,criterion,divergence_median_min_ms,divergence_median_median_ms,divergence_median_max_ms,divergence_max_over_runs_ms,target_error_max_over_runs_ms,measured_jitter_median_ms,deadline_miss_total
+high_jitter,5,4,FAIL,execution within +/-25 ms of target,5.502,5.668,7.661,15.437,25.448,33.506,0

@@ -1,0 +1,6 @@
+run,scenario,clients,commands,incomplete_commands,divergence_min_ms,divergence_median_ms,divergence_p95_ms,divergence_max_ms,target_error_median_ms,target_error_max_ms,measured_jitter_ms,deadline_miss_count,late_packets,late_dropped,server_csv,server_commands,server_missing_confirmations,server_divergence_median_ms,server_divergence_max_ms,server_target_error_max_ms,verdict,reason,notes
+run_01_20261211_151622,high_jitter,4,50,0,1.313,7.661,12.71,13.643,7.014,10.002,33.506,0,0,0,yes,50,0,1.813,4.064,2.841,PASS,max target error 10.00 ms (limit 25 ms),
+run_02_20261211_151803,high_jitter,4,50,0,0.983,5.511,11.978,12.935,4.51,7.493,31.914,0,0,0,yes,50,0,2.124,5.604,3.544,PASS,max target error 7.49 ms (limit 25 ms),
+run_03_20261211_151940,high_jitter,4,50,0,1.873,5.502,12.04,13.565,4.928,9.394,32.914,0,0,0,yes,50,0,1.756,4.681,3.754,PASS,max target error 9.39 ms (limit 25 ms),
+run_04_20261211_152117,high_jitter,4,50,0,0.543,5.668,12.164,13.432,4.226,25.448,35.083,0,0,0,yes,50,0,1.762,7.97,28.718,FAIL,max target error 28.72 ms (limit 25 ms),
+run_05_20261211_152254,high_jitter,4,50,0,2.589,7.213,15.334,15.437,5.679,9.489,35.33,0,0,0,yes,50,0,2.164,8.127,8.156,PASS,max target error 9.49 ms (limit 25 ms),
