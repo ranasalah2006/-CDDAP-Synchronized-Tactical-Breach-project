@@ -8,7 +8,7 @@ physical clock, the true clock offset between client and server is 0. That
 lets us measure execution time two ways and check the synchronization math
 directly:
 
-- `actual_time_us`: the client's _estimated_ server time at execution
+- `actual_time_us`: the client's *estimated* server time at execution
   (local time + rolling offset). This is what the client reports in
   ACTION_CONFIRM, and what the server writes to `server_commands.csv`.
 - `local_time_us`: the client's real local clock at execution, logged in
@@ -41,14 +41,14 @@ client executions). We report min / median / max over the 5 runs. A
 
 ## 6.3 Network conditions
 
-| Scenario             | Spec (`netem`)    | Applied on Windows (exact)                                                                  | Linux equivalent                                 |
-| -------------------- | ----------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Baseline             | none              | none                                                                                        | none                                             |
-| Symmetric Delay      | `delay 50ms`      | Clumsy Lag 50 ms, inbound + outbound                                                        | `tc qdisc add dev lo root netem delay 50ms`      |
-| High Jitter          | `delay 40ms 20ms` | Clumsy Lag 40 ms + Jitter 80 ms, inbound + outbound                                         | `tc qdisc add dev lo root netem delay 40ms 20ms` |
-| Bursty Loss          | `loss 5% burst`   | `burst_loss.py`: drops 10 consecutive packets out of every 200 (5 % average)                | `tc qdisc add dev lo root netem loss 5% 10%`     |
-| Clock skew (extra)   | none              | none; clients started with `--skew-ms 0 37 -25 60`                                          | same                                             |
-| Late packets (extra) | delay + loss      | Clumsy Lag 300 + Jitter 80, Drop 5 % turned on after registration; lead 300-500 ms, seed 42 | `netem delay 300ms 80ms loss 5%`                 |
+| Scenario | Spec (`netem`) | Applied on Windows (exact) | Linux equivalent |
+|---|---|---|---|
+| Baseline | none | none | none |
+| Symmetric Delay | `delay 50ms` | Clumsy Lag 50 ms, inbound + outbound | `tc qdisc add dev lo root netem delay 50ms` |
+| High Jitter | `delay 40ms 20ms` | Clumsy Lag 40 ms + Jitter 80 ms, inbound + outbound | `tc qdisc add dev lo root netem delay 40ms 20ms` |
+| Bursty Loss | `loss 5% burst` | `burst_loss.py`: drops 10 consecutive packets out of every 200 (5 % average) | `tc qdisc add dev lo root netem loss 5% 10%` |
+| Clock skew (extra) | none | none; clients started with `--skew-ms 0 37 -25 60` | same |
+| Late packets (extra) | delay + loss | Clumsy Lag 300 + Jitter 80, Drop 5 % turned on after registration; lead 300-500 ms, seed 42 | `netem delay 300ms 80ms loss 5%` |
 
 Clumsy filter: `udp.DstPort == 5005 or udp.SrcPort == 5005`. Remove the
 impairment with Clumsy Stop or Ctrl+C (Linux: `tc qdisc del dev lo root`).
@@ -58,23 +58,23 @@ to the settings.
 
 ## 6.4 Metrics
 
-| Metric                    | Definition                                                                             | Source                              |
-| ------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------- | ---------------------------------------------- | -------------------- |
-| `execution_divergence_ms` | latest - earliest execution of one command over the 4 clients (complete commands only) | server CSV / client CSV             |
-| target-time error         | `                                                                                      | true execution time - execute_at_us | `per client, true time =`local_time_us - skew` | client execution CSV |
-| `calculated_clock_offset` | NTP offset `((T2-T1)+(T3-T4))/2`, rolling average of 5                                 | client sync CSV                     |
-| `rtt_variance` / jitter   | variance (std. dev.) of RTT samples                                                    | client sync CSV                     |
-| `deadline_miss_count`     | EXECUTE_AT received after its target time, dropped and logged `late_command`           | client execution CSV                |
-| missing confirmations     | split into EXECUTE_AT lost / ACTION_CONFIRM lost / late-dropped                        | server + client CSVs                |
+| Metric | Definition | Source |
+|---|---|---|
+| `execution_divergence_ms` | latest - earliest execution of one command over the 4 clients (complete commands only) | server CSV / client CSV |
+| target-time error | `abs(true execution time - execute_at_us)` per client, true time = `local_time_us - skew` | client execution CSV |
+| `calculated_clock_offset` | NTP offset `((T2-T1)+(T3-T4))/2`, rolling average of 5 | client sync CSV |
+| `rtt_variance` / jitter | variance (std. dev.) of RTT samples | client sync CSV |
+| `deadline_miss_count` | EXECUTE_AT received after its target time, dropped and logged `late_command` | client execution CSV |
+| missing confirmations | split into EXECUTE_AT lost / ACTION_CONFIRM lost / late-dropped | server + client CSVs |
 
 ## 6.5 Acceptance criteria
 
-| Scenario        | Criterion                                | Checked as                                                                      |
-| --------------- | ---------------------------------------- | ------------------------------------------------------------------------------- |
-| Baseline        | all clients within ±5 ms of each other   | max divergence ≤ 5 ms                                                           |
-| Symmetric Delay | execution within ±15 ms                  | max abs. target error ≤ 15 ms                                                   |
-| High Jitter     | execution within ±25 ms (rolling offset) | max abs. target error ≤ 25 ms                                                   |
-| Bursty Loss     | late packets identified and dropped      | every EXECUTE_AT with `received ≥ target` is dropped and counted, none executed |
+| Scenario | Criterion | Checked as |
+|---|---|---|
+| Baseline | all clients within ±5 ms of each other | max divergence ≤ 5 ms |
+| Symmetric Delay | execution within ±15 ms | max abs. target error ≤ 15 ms |
+| High Jitter | execution within ±25 ms (rolling offset) | max abs. target error ≤ 25 ms |
+| Bursty Loss | late packets identified and dropped | every EXECUTE_AT with `received ≥ target` is dropped and counted, none executed |
 
 Decision rules (implemented in `CDDAP/analyze.py`, the single source of the
 reported numbers):
@@ -94,15 +94,15 @@ reported numbers):
 Produced by `CDDAP/analyze.py` (true execution time). Measured RTT and
 completion come from the same runs' sync and server CSVs.
 
-| Scenario                                     | Measured RTT median (sd)  | Median divergence        | Max divergence           | Max abs. target error (true time) | Completion     | Verdict                                            |
-| -------------------------------------------- | ------------------------- | ------------------------ | ------------------------ | --------------------------------- | -------------- | -------------------------------------------------- |
-| Baseline                                     | 0.45 ms (0.98)            | 0.41 / 0.45 / 0.63 ms    | 1.40 / 1.72 / 1.95 ms    | 1.47 / 1.74 / 9.74 ms             | 100 %          | PASS 5/5                                           |
-| Symmetric Delay                              | 150.3 ms (12.9)           | 1.42 / 1.94 / 5.57 ms    | 8.65 / 12.32 / 18.86 ms  | 10.77 / 11.39 / 14.54 ms          | 100 %          | PASS 5/5                                           |
-| High Jitter                                  | 202.1 ms (30.7)           | 10.93 / 12.94 / 13.80 ms | 25.30 / 30.26 / 34.28 ms | 20.50 / 23.63 / 24.47 ms          | 100 %          | PASS 5/5                                           |
-| High Jitter, rolling window 30 (10 runs)     | 206.3 ms (33.8)           | 4.28 / 5.59 / 8.39 ms    | 9.02 / 13.50 / 16.73 ms  | 7.49 / 9.44 / 25.45 ms            | 100 %          | 9/10 (4/5, then 5/5)                               |
-| Bursty Loss                                  | 1.13 ms (1.12)            | 0.27 / 0.46 / 0.68 ms    | 1.00 / 1.82 / 3.10 ms    | 0.76 / 1.21 / 3.45 ms             | 76 / 80 / 88 % | N/A (no late packets)                              |
-| Baseline + clock skew 0/37/-25/60 ms (1 run) | 0.46-0.70 ms (per client) | 0.58 ms                  | 1.62 ms                  | 1.60 ms                           | 100 %          | PASS (offset errors ≤ 0.07 ms)                     |
-| Late packets (1 run)                         | 755 ms (30.1)             | -                        | -                        | -                                 | 17/50 complete | PASS: 78/78 late commands dropped, 0 executed late |
+| Scenario | Measured RTT median (sd) | Median divergence | Max divergence | Max abs. target error (true time) | Completion | Verdict |
+|---|---|---|---|---|---|---|
+| Baseline | 0.45 ms (0.98) | 0.41 / 0.45 / 0.63 ms | 1.40 / 1.72 / 1.95 ms | 1.47 / 1.74 / 9.74 ms | 100 % | PASS 5/5 |
+| Symmetric Delay | 150.3 ms (12.9) | 1.42 / 1.94 / 5.57 ms | 8.65 / 12.32 / 18.86 ms | 10.77 / 11.39 / 14.54 ms | 100 % | PASS 5/5 |
+| High Jitter | 202.1 ms (30.7) | 10.93 / 12.94 / 13.80 ms | 25.30 / 30.26 / 34.28 ms | 20.50 / 23.63 / 24.47 ms | 100 % | PASS 5/5 |
+| High Jitter, rolling window 30 (10 runs) | 206.3 ms (33.8) | 4.28 / 5.59 / 8.39 ms | 9.02 / 13.50 / 16.73 ms | 7.49 / 9.44 / 25.45 ms | 100 % | 9/10 (4/5, then 5/5) |
+| Bursty Loss | 1.13 ms (1.12) | 0.27 / 0.46 / 0.68 ms | 1.00 / 1.82 / 3.10 ms | 0.76 / 1.21 / 3.45 ms | 76 / 80 / 88 % | N/A (no late packets) |
+| Baseline + clock skew 0/37/-25/60 ms (1 run) | 0.46-0.70 ms (per client) | 0.58 ms | 1.62 ms | 1.60 ms | 100 % | PASS (offset errors ≤ 0.07 ms) |
+| Late packets (1 run) | 755 ms (30.1) | - | - | - | 17/50 complete | PASS: 78/78 late commands dropped, 0 executed late |
 
 After the main runs the rolling window in `client_sync.py` was raised from 5 to
 30 samples (6 s of history) and High Jitter was repeated 10 times in two batches
