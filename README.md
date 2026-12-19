@@ -5,21 +5,31 @@ CDDAP (Coordinated Deadline-Driven Action Protocol) is a Python networking proto
 ## Current status
 
 **Implemented**
-- UDP communication on port 5005.
-- Client registration with `INIT` / `INIT_ACK`.
-- Data exchange with `DATA` / `DATA_ACK`.
-- Four-timestamp clock synchronization with `SYNC_REQ` / `SYNC_RESP`.
-- Client-side RTT, clock-offset, rolling-offset, and RTT-variance calculations.
-- Validation of registered clients and rejection of duplicate synchronization sequence numbers.
-- Protocol and synchronization tests, including local multi-client testing.
+- UDP communication between one server and up to four clients.
+- Client registration using `INIT` and `INIT_ACK`.
+- Data exchange using `DATA` and `DATA_ACK`.
+- Clock synchronization using `SYNC_REQ` and `SYNC_RESP`.
+- RTT, clock-offset, rolling-average, and RTT-variance calculations.
+- Scheduled command broadcasting using `EXECUTE_AT`.
+- Client-side deadline scheduling and late-command rejection.
+- Execution confirmations using `ACTION_CONFIRM`.
+- Execution-divergence measurement and CSV logging.
+- Automated 50-command experiments under different network conditions.
 
-**Still required for the complete project**
-- Full server-side `EXECUTE_AT` command distribution.
-- Complete deadline scheduling and end-to-end late-command handling.
-- `ACTION_CONFIRM` integration and complete coordinated-execution validation.
-- The full set of 50-command tests, network-impairment experiments, metric plots, and PCAP evidence required by the assignment.
+**Testing and experimental results**
 
-The repository contains a client executor module and related tests; however, the Mini-RFC remains the source of truth for the protocol's current implementation status. Do not interpret the presence of message constants or an individual module as proof that the complete end-to-end feature is finished.
+The repository includes protocol and synchronization tests, multi-client tests, experiment CSVs, and packet captures.
+
+Experiments cover baseline, symmetric delay, high jitter, bursty loss, clock skew, and late packets.
+
+The results and acceptance criteria are documented in `CDDAP/mini_rfc.md`, Section 6. Not every experiment has the same result: the bursty-loss scenario is marked N/A for late-packet rejection because no packets arrived late during those runs. A separate late-packet experiment verifies that behavior.
+
+**Known limitations**
+
+- UDP does not guarantee message delivery.
+- Lost confirmations are not automatically retransmitted.
+- Clock-offset estimates may be inaccurate when network delays are asymmetric.
+- Experiments were performed on one Windows machine, so performance on multiple physical computers is not yet established.
 
 ## Features and protocol
 
@@ -48,8 +58,8 @@ The repository contains a client executor module and related tests; however, the
 | DATA_ACK | 4 | Acknowledge data |
 | SYNC_REQ | 5 | Request clock synchronization |
 | SYNC_RESP | 6 | Return synchronization timestamps |
-| EXECUTE_AT | 7 | Reserved for coordinated execution |
-| ACTION_CONFIRM | 8 | Reserved for execution confirmation |
+| EXECUTE_AT | 7 | Send a scheduled execution command to clients |
+| ACTION_CONFIRM | 8 | Confirm execution and report the actual execution time |
 
 ### Clock synchronization
 
@@ -139,7 +149,6 @@ Start the server before running a manual UDP integration test. Run the scripts i
 ```text
 repository/
 ├── README.md
-├── README.txt
 ├── .gitignore
 └── CDDAP/
     ├── client.py
