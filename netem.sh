@@ -28,7 +28,7 @@ netem_args() {
   case "$1" in
     symmetric_delay) echo "delay 50ms" ;;
     high_jitter)     echo "delay 40ms 20ms" ;;
-    bursty_loss)     echo "loss 5% 10%" ;;            # 5 % loss, 10 % correlation
+    bursty_loss)     echo "loss gemodel 0.53% 10%" ;; # 5 % average, bursts of ~10 packets
     late_packets)    echo "delay 300ms 80ms loss 5%" ;;
     *) return 1 ;;
   esac

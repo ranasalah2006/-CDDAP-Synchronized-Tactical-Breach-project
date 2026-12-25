@@ -1,0 +1,2 @@
+scenario,runs,runs_passed,verdict,criterion,divergence_median_min_ms,divergence_median_median_ms,divergence_median_max_ms,divergence_max_over_runs_ms,target_error_max_over_runs_ms,measured_jitter_median_ms,deadline_miss_total
+bursty_loss,5,0,N/A,late packets identified and dropped,0.291,0.453,0.595,3.284,4.178,0.721,0

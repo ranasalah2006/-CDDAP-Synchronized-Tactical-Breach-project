@@ -1,0 +1,2 @@
+profile,total_commands,complete_commands,incomplete_commands,mean_execution_divergence_ms,max_execution_divergence_ms,mean_target_error_ms,mean_absolute_target_error_ms,max_absolute_target_error_ms,total_missing_confirmations,total_confirmed_clients
+packet_loss,50,38,12,0.18923684210526315,0.803,0.021690322580645162,0.09566451612903226,0.721,45,155

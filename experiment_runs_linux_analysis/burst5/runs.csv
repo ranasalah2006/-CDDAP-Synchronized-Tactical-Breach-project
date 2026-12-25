@@ -1,0 +1,6 @@
+run,scenario,clients,commands,incomplete_commands,divergence_min_ms,divergence_median_ms,divergence_p95_ms,divergence_max_ms,target_error_median_ms,target_error_max_ms,measured_jitter_ms,deadline_miss_count,late_packets,late_dropped,server_csv,server_commands,server_missing_confirmations,server_divergence_median_ms,server_divergence_max_ms,server_target_error_max_ms,verdict,reason,notes
+run_01_20261225_183318,bursty_loss,4,46,1,0.144,0.548,1.016,1.024,0.889,2.481,0.717,0,0,0,yes,50,34,0.039,0.668,1.773,N/A,no late packets occurred in this run (late-drop path not exercised),
+run_01_20261225_183453,bursty_loss,4,47,2,0.196,0.595,1.255,1.294,1.297,4.078,0.746,0,0,0,yes,50,23,0.143,1.303,1.254,N/A,no late packets occurred in this run (late-drop path not exercised),
+run_01_20261225_183627,bursty_loss,4,46,1,0.018,0.438,1.31,3.284,0.919,4.178,0.721,0,0,0,yes,50,26,0.059,3.371,3.353,N/A,no late packets occurred in this run (late-drop path not exercised),
+run_01_20261225_183801,bursty_loss,4,49,3,0.16,0.453,0.967,1.198,1.299,3.031,0.619,0,0,0,yes,50,12,0.174,1.513,0.925,N/A,no late packets occurred in this run (late-drop path not exercised),
+run_01_20261225_183935,bursty_loss,4,43,2,0.098,0.291,0.973,1.15,0.835,1.489,0.746,0,0,0,yes,50,45,0.123,0.803,0.721,N/A,no late packets occurred in this run (late-drop path not exercised),

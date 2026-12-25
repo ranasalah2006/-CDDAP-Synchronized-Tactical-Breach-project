@@ -15,14 +15,20 @@ gives about 100 ms RTT.
 | Baseline (LAN) | none | - |
 | Symmetric Delay | `sudo tc qdisc add dev lo root netem delay 50ms` | `sudo tc qdisc del dev lo root` |
 | High Jitter | `sudo tc qdisc add dev lo root netem delay 40ms 20ms` | `sudo tc qdisc del dev lo root` |
-| Bursty Loss | `sudo tc qdisc add dev lo root netem loss 5% 10%` | `sudo tc qdisc del dev lo root` |
+| Bursty Loss | `sudo tc qdisc add dev lo root netem loss gemodel 0.53% 10%` | `sudo tc qdisc del dev lo root` |
 | Late Packets (extra) | `sudo tc qdisc add dev lo root netem delay 300ms 80ms loss 5%` | `sudo tc qdisc del dev lo root` |
 
 Check the active profile: `tc qdisc show dev lo`
 
-Bursty loss note: netem has no `burst` keyword. `loss 5% 10%` is 5% random
-loss with 10% correlation (losses cluster). A stricter Gilbert-Elliott
-alternative is `loss gemodel 1% 10% 70% 0.1%`.
+Bursty loss note: netem has no `burst` keyword. `loss gemodel 0.53% 10%` is a
+Gilbert model: a burst starts with probability 0.53 % per packet and ends with
+probability 10 %, so bursts last 10 packets on average and the average loss is
+0.53 / (0.53 + 10) = 5 %. This matches `burst_loss.py` on Windows (10 packets
+out of every 200). Do not use `loss 5% 10%`: netem's correlation lowers the
+real rate. Measured over 40,000 packets, it dropped only 1.2 %, without bursts.
+The first Linux set (`experiment_runs_linux/bursty_loss`) used that setting and
+lost about 1.2 % (200 packets in 5 runs, see `netem.txt`), so it is light loss,
+not the 5 % scenario. The 5 % set is in `experiment_runs_linux_burst5/`.
 
 The same commands as a script (one profile at a time):
 

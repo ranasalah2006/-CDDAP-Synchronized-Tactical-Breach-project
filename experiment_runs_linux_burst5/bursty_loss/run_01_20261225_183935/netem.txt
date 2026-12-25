@@ -1,0 +1,7 @@
+scenario: bursty_loss
+kernel:   6.18.58.1-microsoft-standard-WSL2
+command:  python3 -u run_experiments.py --profile bursty_loss --repetitions 1 --commands 50 --lead-ms 500 --sync-warmup 8 --seed 46 --output-dir experiment_runs_linux_burst5 --impairment-ready --pause-before-commands
+netem:    applied after client registration
+qdisc netem 8005: root refcnt 2 limit 1000 loss gemodel p 0.53% r 10% 1-h 100% 1-k 0% seed 15159188766991697406
+ Sent 210360 bytes 2982 pkt (dropped 277, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
