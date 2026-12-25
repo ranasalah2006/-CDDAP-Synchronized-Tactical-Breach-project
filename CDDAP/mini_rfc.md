@@ -1,6 +1,6 @@
 # CDDAP Mini-RFC – Final Submission
 
-**Project:** Coordinated Deadline-Driven Action Protocol (CDDAP)
+**Project:** Coordinated Deadline-Driven Action Protocol (CDDAP)  
 **Status:** Protocol version 1 implemented and evaluated on Linux with `tc netem`.
 
 ## 1. Introduction
@@ -95,13 +95,13 @@ Positive offset means the server clock is ahead. RTT excludes server processing 
 
 ### 4.3 Coordinated execution and completion
 
-The server distributes EXECUTE_AT to registered clients. A client checks synchronization, command validity and deadline; expired commands are rejected and logged. Valid commands are buffered until their target time. Remaining time is converted to a local monotonic deadline using `time.perf_counter_ns()`; wall-clock timestamps remain in use for synchronization and reporting. After simulated execution, ACTION_CONFIRM echoes the command sequence and reports client ID and actual execution time. The server matches confirmations against registered addresses and sequence numbers, rejects duplicates and records incomplete commands after 3 s. No protocol-level shutdown handshake is specified in the supplied implementation description.
+The server distributes EXECUTE_AT to registered clients. A client checks synchronization, command validity and deadline; expired commands are rejected and logged. Valid commands are buffered until their target time. Remaining time is converted to a local monotonic deadline using `time.perf_counter_ns()`; wall-clock timestamps remain in use for synchronization and reporting. After simulated execution, ACTION_CONFIRM echoes the command sequence and reports client ID and actual execution time. The server matches confirmations against registered addresses and sequence numbers, rejects duplicates and records incomplete commands after 3 s. Version 1 has no protocol-level shutdown handshake; the server and clients are stopped locally.
 
 ## 5. Reliability & Performance Features
 
 Packet validation, registration checks, sequence numbers, duplicate rejection and deadline checks prevent invalid messages from being treated as successful executions. Missing confirmations are recorded rather than assumed successful. UDP control messages are not retransmitted; loss may affect either delivery or confirmation. Rolling averaging reduces offset fluctuations but slows response to genuine clock changes. Execution and synchronization CSVs, `server.log` and packet captures provide evidence for evaluation.
 
-## 6. Experimental Evaluation
+## 6. Experimental Evaluation Plan
 
 ### 6.1 Testbed and procedure
 
