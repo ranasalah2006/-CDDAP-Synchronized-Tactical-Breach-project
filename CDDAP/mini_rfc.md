@@ -1,9 +1,8 @@
+# CDDAP Mini-RFC – Final Submission Draft
 
-# CDDAP Mini-RFC Phase 2
-
-**Project:** CDDAP Coordinated Deadline-Driven Action Protocol
-**Scope:** UDP registration, DATA exchange, and clock synchronization
-**Status:** Draft
+**Project:** CDDAP (Coordinated Deadline-Driven Action Protocol)
+**Scope:** UDP communication, registration, clock synchronization, coordinated execution, deadline handling, and performance evaluation.
+**Status:** Final submission draft — wire-version compliance pending
 
 ## 1. Introduction
 
@@ -14,6 +13,19 @@ The current implementation demonstrates client registration (INIT/INIT_ACK), app
 Coordinated execution is implemented using EXECUTE_AT commands, client-side deadline scheduling, late-command rejection, and ACTION_CONFIRM messages. The system records execution results for performance evaluation.
 
 UDP does not guarantee delivery, ordering, or duplicate suppression. The current prototype uses request/acknowledgment exchanges but does not implement retransmission or a reliable-session layer.
+
+The protocol supports four registered clients and a maximum application payload of 256 bytes. The specified command lead-time range is 300–1000 ms, with a general target-time tolerance of ±15 ms and scenario-specific acceptance criteria defined in Section 6.5.
+
+### 1.1 Protocol Originality and Design Justification
+
+Unlike NTP, which primarily provides clock synchronization, CDDAP combines clock-offset estimation with scheduled action execution and execution confirmation. Unlike MQTT-SN, which focuses on lightweight publish-subscribe messaging, CDDAP coordinates time-sensitive simulated actions between a central server and multiple clients.
+
+CDDAP incorporates two protocol-specific mechanisms:
+
+- **Deadline-aware execution:** Clients buffer commands until the specified execution timestamp and reject commands arriving after their deadline.
+- **Execution confirmation and divergence measurement:** Clients report execution timestamps, enabling the server to measure synchronization accuracy across multiple clients.
+
+These mechanisms combine clock synchronization, deadline management, and execution verification in one UDP-based application-layer protocol.
 
 ## 2. Protocol Architecture
 
@@ -61,12 +73,47 @@ A duplicate INIT from the same address is acknowledged. A client ID already regi
 | 4 | DATA_ACK | Server → Client | Acknowledge DATA; echoes sequence number |
 | 5 | SYNC_REQ | Client → Server | Request clock synchronization |
 | 6 | SYNC_RESP | Server → Client | Return synchronization timestamps |
-| 7 | EXECUTE_AT | Server → Client | Planned coordinated execution |
-| 8 | ACTION_CONFIRM | Client → Server | Planned execution confirmation |
+| 7 | EXECUTE_AT | Server → Client | Schedule coordinated execution |
+| 8 | ACTION_CONFIRM | Client → Server | Report execution timestamp |
 
-The protocol defines two action codes: NO_OP = 0 and TEST_ACTION = 1. TEST_ACTION is used to simulate scheduled execution during Phase 2 experiments.
+The protocol defines two action codes: NO_OP = 0 and TEST_ACTION = 1. TEST_ACTION is used to simulate scheduled execution during coordinated execution experiments.
 
-## 3. Packet Format
+
+### 2.4 Client Finite-State Machine (FSM)
+
+The client follows the states and transitions below. After registration, clock synchronization runs periodically. Scheduled commands are accepted or rejected according to their execution deadline.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Unregistered
+    Unregistered --> Registered: INIT_ACK received
+    Unregistered --> Failed: Registration timeout
+
+    Registered --> Registered: SYNC_REQ / SYNC_RESP
+    Registered --> CommandReceived: EXECUTE_AT received
+
+    CommandReceived --> Rejected: Deadline already passed
+    CommandReceived --> Buffered: Deadline is in the future
+
+    Buffered --> Executed: Target time reached
+    Executed --> Registered: Send ACTION_CONFIRM
+    Rejected --> Registered: Log deadline miss
+```
+
+**State descriptions:**
+
+- **Unregistered:** The client sends INIT and waits for INIT_ACK.
+- **Registered:** The client can exchange DATA and synchronization messages with the server.
+- **CommandReceived:** The client checks the deadline of an incoming EXECUTE_AT command.
+- **Buffered:** A valid command waits until its scheduled execution time.
+- **Executed:** The client performs the simulated action and sends ACTION_CONFIRM.
+- **Rejected:** An expired command is discarded and recorded as a deadline miss.
+- **Failed:** Registration did not complete within the timeout.
+
+Clock synchronization continues periodically while the client is registered, allowing the offset estimate to be updated during operation.
+
+
+## 3. Message Formats
 
 ### 3.1 Encoding
 
@@ -98,13 +145,13 @@ The encoder rejects out-of-range timestamp and sequence values and payloads over
 
 ### 3.3 Example
 
-An INIT with timestamp 1,000,000, sequence 1, message type 1, action 0, and empty payload:
+An INIT with timestamp 1,000,000, sequence 1, message type 1, action 0, and UTF-8 payload `1`:
 
 ```text
-00 00 00 00 00 0F 42 40 00 00 00 01 01 00 00 00
+00 00 00 00 00 0F 42 40 00 00 00 01 01 00 00 01 31
 ```
 
-Total datagram length: 16 bytes.
+Total datagram length: 17 bytes.
 
 ### 3.4 Synchronization Message Payloads
 
@@ -129,6 +176,19 @@ Total datagram length: 16 bytes.
 | T4 | Client response receive time; recorded locally and not included in the response payload |
 
 The SYNC_RESP header timestamp contains T3. The response echoes the request sequence number.
+
+### 3.5 Coordinated Execution Payloads
+
+| Message | Payload length | Contents |
+|---|---:|---|
+| EXECUTE_AT | 8 bytes | Absolute target execution timestamp in microseconds |
+| ACTION_CONFIRM | 10 bytes | Client identifier and actual execution timestamp in estimated server time |
+
+The sequence number identifies the command and is echoed in its confirmation. The server associates confirmations with the registered client address and command sequence number. The precise confirmation field encoding must be checked against the implementation before submission.
+
+### 3.6 Protocol Version Compliance
+
+The implemented 16-byte header uses `!QIBBH` and does not contain a dedicated version field. The project requires a version field; this is an outstanding implementation and specification compliance item. No version field is claimed in the current wire format.
 
 ## 4. Communication Procedures
 
@@ -161,7 +221,7 @@ Estimated network round-trip delay, excluding server processing time:
 RTT = (t4 - t1) - (t3 - t2)
 ```
 
-This estimate assumes the two one-way delays are approximately symmetric. Under asymmetric delay it can be biased.
+The RTT estimate measures the sum of forward and return network delays, excluding server processing time. The clock-offset estimate, rather than the RTT formula itself, depends on approximately symmetric one-way delays.
 
 ### 4.4 Synchronization Estimation
 
@@ -191,7 +251,7 @@ Each client follows these steps:
 
 The server collects the confirmations and calculates the difference between client execution times.
 
-## 5. Reliability & Performance
+## 5. Reliability & Performance Features
 
 ### 5.1 Reliability and Error Handling
 
@@ -292,8 +352,8 @@ to the settings.
 |---|---|---|
 | `execution_divergence_ms` | latest - earliest execution of one command over the 4 clients (complete commands only) | server CSV / client CSV |
 | target-time error | `abs(true execution time - execute_at_us)` per client, true time = `local_time_us - skew` | client execution CSV |
-| `calculated_clock_offset` | NTP offset `((T2-T1)+(T3-T4))/2`, rolling average of 5 | client sync CSV |
-| `rtt_variance` / jitter | variance (std. dev.) of RTT samples | client sync CSV |
+| `calculated_clock_offset` | NTP offset `((T2-T1)+(T3-T4))/2`, rolling average of 5 in original runs and 30 in later high-jitter runs | client sync CSV |
+| `rtt_variance` / jitter | variance of RTT samples (ms²); standard deviation (ms) is reported separately as jitter | client sync CSV |
 | `deadline_miss_count` | EXECUTE_AT received after its target time, dropped and logged `late_command` | client execution CSV |
 | missing confirmations | split into EXECUTE_AT lost / ACTION_CONFIRM lost / late-dropped | server + client CSVs |
 
@@ -344,7 +404,7 @@ median divergence fell from 12.94 to 5.59 ms, commands with a target error above
 22.72 to 11.87 ms. The one failing run (batch 1, run 4) failed on a single command
 (#48): all four clients executed it 24.9–25.5 ms late together, although it had
 arrived about 350 ms before the deadline, and its divergence was only 0.54 ms.
-This is a machine-wide scheduling stall, not a synchronization error, but under
+This pattern is consistent with a machine-wide scheduling stall, although the cause was not independently established. Under
 the rule that every run must pass, the result is reported as 9/10. Only High
 Jitter was repeated with window 30; all other scenarios used window 5.
 
@@ -388,7 +448,7 @@ No method based on round-trip timestamps can remove this bias without extra
 information about the path.
 
 **No artificial clock skew in the scenario runs.** All scenario runs use
-skew = 0, so they show that synchronization adds no error, but not that the
+skew = 0, so they characterize synchronization behavior with a shared physical clock, but do not establish that the
 offset corrects a wrong clock. Evidence for that comes from
 `test_client_sync.py` (skews +37, -25 and +60 ms recovered to within 2 ms)
 and from one end-to-end Baseline run with skews 0 / +37 / -25 / +60 ms
@@ -397,7 +457,7 @@ and from one end-to-end Baseline run with skews 0 / +37 / -25 / +60 ms
 +0.065 / -36.979 / +25.011 / -59.988 ms, i.e. offset errors of
 0.065 / 0.021 / 0.011 / 0.012 ms. All 200 executions were confirmed, with a
 max divergence of 1.62 ms and a max true target error of 1.60 ms: PASS.
-A skew of up to 60 ms is fully corrected by the offset.
+The tested fixed offsets, including +60 ms, were corrected to within the reported measurement errors in this run.
 
 **No retransmission of control messages.** `ACTION_CONFIRM` is sent once.
 In Bursty Loss, 40-60 % of the "missing" confirmations belong to commands
@@ -482,3 +542,48 @@ The client did not execute it. It logged `executed=0, deadline_miss=1,
 rejection_reason=late_command` and sent no ACTION_CONFIRM, and the server
 recorded the row as `missing`. Command 3 (lead 478 ms) arrived 88.5 ms before
 its target and was executed normally.
+
+
+## 8. Limitations & Future Work
+
+Although CDDAP demonstrated coordinated execution across four UDP clients under different network conditions, several limitations remain.
+
+### 8.1 Limitations
+
+**Packet Loss and Reliability:** CDDAP does not retransmit lost `EXECUTE_AT` commands or `ACTION_CONFIRM` messages. Consequently, packet loss can prevent a client from receiving an execution command or prevent the server from receiving confirmation of a successfully executed action.
+
+**Clock Synchronization under Asymmetric Delay:** The clock-offset calculation assumes approximately symmetric network delays. When forward and return paths have different delays, the estimated offset becomes biased, reducing synchronization accuracy.
+
+**Synchronization Window Trade-off:** Increasing the rolling-average window from 5 to 30 samples improved synchronization stability under high jitter. However, a larger window responds more slowly to actual clock-offset changes.
+
+**Single-Machine Testing:** Experiments were conducted on one Windows machine using multiple client processes. Therefore, the results do not fully represent distributed execution across physical machines with independent clocks and clock drift.
+
+**Network Simulation Limitations:** The experiments used Clumsy and a custom burst-loss script on Windows. These impairment profiles do not perfectly reproduce Linux `netem` behavior or real-world network conditions.
+
+**Protocol Versioning:** The current wire format lacks the explicitly required version field. The implementation and specification must be updated consistently before claiming full compliance.
+
+### 8.2 Future Work
+
+Potential improvements include:
+
+1. **Reliable Command Delivery:** Introduce deadline-aware retransmission and acknowledgment mechanisms for critical commands.
+2. **Improved Clock Synchronization:** Investigate minimum-RTT filtering and adaptive offset estimation to reduce sensitivity to network jitter.
+3. **Adaptive Synchronization Window:** Dynamically adjust the smoothing window based on network conditions and clock stability.
+4. **Distributed Hardware Testing:** Evaluate CDDAP across multiple physical machines with independent clocks.
+5. **Cross-Platform Validation:** Repeat automated experiments on Linux using `tc netem` to evaluate reproducibility and compare results with Windows.
+
+## 9. References
+
+[1] J. Postel, *User Datagram Protocol*, RFC 768, Internet Engineering Task Force (IETF), August 1980. https://www.rfc-editor.org/rfc/rfc768
+
+[2] D. Mills, J. Martin, J. Burbank, and W. Kasch, *Network Time Protocol Version 4: Protocol and Algorithms Specification*, RFC 5905, IETF, June 2010. https://www.rfc-editor.org/rfc/rfc5905
+
+[3] Linux man-pages project, *tc-netem(8) — Network Emulator*, Linux manual pages. https://man7.org/linux/man-pages/man8/tc-netem.8.html
+
+[4] Python Software Foundation, *struct — Interpret Bytes as Packed Binary Data*, Python documentation. https://docs.python.org/3/library/struct.html
+
+[5] Jagt, *Clumsy — Network Condition Simulation for Windows*, project repository. https://github.com/jagt/clumsy
+
+[6] Python Software Foundation, *socket — Low-level Networking Interface*, Python documentation. https://docs.python.org/3/library/socket.html
+
+[7] A. Stanford-Clark and H. L. Truong, *MQTT For Sensor Networks (MQTT-SN), Protocol Specification, Version 1.2*, 2013.
