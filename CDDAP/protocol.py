@@ -1,9 +1,8 @@
-
 """
-CDDAP Phase 1 & Phase 2: Shared binary packet format.
+CDDAP Phase 3: Shared binary packet format.
 
 All multi-byte integers use network byte order (big-endian).
-Header format: Timestamp, SeqNum, Message_Type,
+Header format: Version, Timestamp, SeqNum, Message_Type,
 Action_Command, Payload_Length.
 """
 
@@ -11,8 +10,11 @@ import struct
 import time
 
 
+# Protocol version
+PROTOCOL_VERSION = 1
+
 # Header format and sizes
-HEADER_FORMAT = "!QIBBH"
+HEADER_FORMAT = "!BQIBBH"
 HEADER_SIZE = struct.calcsize(HEADER_FORMAT)
 MAX_PAYLOAD = 256
 
@@ -143,6 +145,7 @@ def pack_message(timestamp, seq_num, msg_type,
 
     header = struct.pack(
         HEADER_FORMAT,
+        PROTOCOL_VERSION,
         timestamp,
         seq_num,
         msg_type,
@@ -164,9 +167,13 @@ def unpack_message(packet):
     if len(packet) < HEADER_SIZE:
         raise ValueError("packet is shorter than the CDDAP header")
 
-    timestamp, seq_num, msg_type, action_command, payload_len = struct.unpack(
+    version, timestamp, seq_num, msg_type, action_command, payload_len = struct.unpack(
         HEADER_FORMAT, packet[:HEADER_SIZE]
     )
+
+    # Validate protocol version
+    if version != PROTOCOL_VERSION:
+        raise ValueError(f"Unsupported protocol version: {version}")
 
     if msg_type not in VALID_MESSAGE_TYPES:
         raise ValueError(f"unknown message type: {msg_type}")
@@ -185,6 +192,7 @@ def unpack_message(packet):
     validate_payload(msg_type, payload)
 
     return {
+        "version": version,
         "timestamp": timestamp,
         "seq_num": seq_num,
         "msg_type": msg_type,

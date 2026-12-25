@@ -3,6 +3,8 @@ import socket
 from protocol import (
     SYNC_REQ,
     NO_OP,
+    HEADER_SIZE,
+    MAX_PAYLOAD,
     current_timestamp_us,
     pack_message,
 )
@@ -24,7 +26,7 @@ try:
     print("SYNC_REQ sent from unregistered client")
 
     try:
-        response, address = client.recvfrom(272)
+        response, address = client.recvfrom(HEADER_SIZE + MAX_PAYLOAD)
 
         if address != server:
             raise ValueError("Response received from unknown address")

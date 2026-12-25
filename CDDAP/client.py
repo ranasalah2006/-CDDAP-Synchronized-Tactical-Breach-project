@@ -11,6 +11,8 @@ from protocol import (
     SYNC_RESP,
     EXECUTE_AT,
     NO_OP,
+    HEADER_SIZE,
+    MAX_PAYLOAD,
     current_timestamp_us,
     pack_message,
     unpack_message
@@ -79,7 +81,7 @@ try:
     client.sendto(packet, SERVER)
     print("INIT sent")
 
-    response, address = client.recvfrom(272)
+    response, address = client.recvfrom(HEADER_SIZE + MAX_PAYLOAD)
     message = unpack_message(response)
 
     if (
@@ -106,7 +108,7 @@ try:
     client.sendto(packet, SERVER)
     print("DATA sent")
 
-    response, address = client.recvfrom(272)
+    response, address = client.recvfrom(HEADER_SIZE + MAX_PAYLOAD)
     message = unpack_message(response)
 
     if (

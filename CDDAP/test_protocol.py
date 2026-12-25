@@ -2,6 +2,7 @@ import struct
 import unittest
 
 from protocol import (
+    PROTOCOL_VERSION,
     HEADER_FORMAT,
     HEADER_SIZE,
     MAX_PAYLOAD,
@@ -16,14 +17,14 @@ from protocol import (
     unpack_message,
     SYNC_RESP,
     SYNC_REQ,
-EXECUTE_AT,
-ACTION_CONFIRM,
-pack_sync_response,
-unpack_sync_response,
-pack_execute_at,
-unpack_execute_at,
-pack_action_confirm,
-unpack_action_confirm,
+    EXECUTE_AT,
+    ACTION_CONFIRM,
+    pack_sync_response,
+    unpack_sync_response,
+    pack_execute_at,
+    unpack_execute_at,
+    pack_action_confirm,
+    unpack_action_confirm,
 )
 
 
@@ -48,8 +49,31 @@ class ProtocolTests(unittest.TestCase):
     # Header tests
 
     def test_header_size(self):
-        self.assertEqual(struct.calcsize(HEADER_FORMAT), 16)
-        self.assertEqual(HEADER_SIZE, 16)
+        self.assertEqual(struct.calcsize(HEADER_FORMAT), 17)
+        self.assertEqual(HEADER_SIZE, 17)
+
+    def test_protocol_version_constant(self):
+        self.assertEqual(PROTOCOL_VERSION, 1)
+
+    def test_protocol_version_round_trip(self):
+        packet = self.make_packet()
+
+        self.assertEqual(packet[0], PROTOCOL_VERSION)
+
+        message = unpack_message(packet)
+
+        self.assertEqual(message["version"], PROTOCOL_VERSION)
+
+    def test_unsupported_protocol_version_is_rejected(self):
+        for version in (0, 2, 255):
+            with self.subTest(version=version):
+                packet = bytearray(self.make_packet())
+                packet[0] = version
+
+                with self.assertRaisesRegex(
+                    ValueError, "Unsupported protocol version"
+                ):
+                    unpack_message(packet)
 
     def test_max_payload_constant(self):
         self.assertEqual(MAX_PAYLOAD, 256)
@@ -154,7 +178,7 @@ class ProtocolTests(unittest.TestCase):
             self.make_packet(msg_type=DATA, payload=b"")
         )
 
-        packet[12] = 99
+        packet[13] = 99
 
         with self.assertRaises(ValueError):
             unpack_message(packet)
@@ -193,11 +217,10 @@ class ProtocolTests(unittest.TestCase):
     def test_reject_payload_length_over_limit(self):
         packet = bytearray(self.make_packet(payload=b""))
 
-        packet[14:16] = struct.pack("!H", MAX_PAYLOAD + 1)
+        packet[15:17] = struct.pack("!H", MAX_PAYLOAD + 1)
 
         with self.assertRaises(ValueError):
             unpack_message(packet)
-
 
     # Test the complete SYNC_RESP packet.
     def test_full_sync_response(self):
@@ -238,25 +261,20 @@ class ProtocolTests(unittest.TestCase):
             (2, 5000100)
         )
 
-
-
     # SYNC_RESP must contain exactly three timestamps (24 bytes).
     def test_invalid_sync_response_payload(self):
         with self.assertRaises(ValueError):
             unpack_sync_response(b"123")
-
 
     # EXECUTE_AT must contain one execution timestamp (8 bytes).
     def test_invalid_execute_at_payload(self):
         with self.assertRaises(ValueError):
             unpack_execute_at(b"123")
 
-
     # ACTION_CONFIRM must contain client ID and execution time (10 bytes).
     def test_invalid_action_confirm_payload(self):
         with self.assertRaises(ValueError):
             unpack_action_confirm(b"123")
-
 
     # Reject execution deadlines outside the 64-bit range.
     def test_invalid_execute_at_timestamp(self):
@@ -282,7 +300,6 @@ class ProtocolTests(unittest.TestCase):
         with self.assertRaises((ValueError, struct.error)):
             pack_action_confirm(2, -1)
 
-
     # Reject an EXECUTE_AT packet with an incorrect payload size.
     def test_invalid_full_execute_at(self):
         with self.assertRaises(ValueError):
@@ -300,7 +317,6 @@ class ProtocolTests(unittest.TestCase):
 
         self.assertEqual(message["msg_type"], SYNC_REQ)
         self.assertEqual(message["payload"], b"")
-
 
 
 if __name__ == "__main__":

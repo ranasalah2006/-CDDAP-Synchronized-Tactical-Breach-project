@@ -6,6 +6,8 @@ from protocol import (
     SYNC_REQ,
     SYNC_RESP,
     NO_OP,
+    HEADER_SIZE,
+    MAX_PAYLOAD,
     current_timestamp_us,
     pack_message,
     unpack_message,
@@ -29,7 +31,7 @@ try:
 
     client.sendto(init_packet, server)
 
-    response, address = client.recvfrom(272)
+    response, address = client.recvfrom(HEADER_SIZE + MAX_PAYLOAD)
 
     if address != server:
         raise ValueError("Response received from unknown address")
@@ -55,7 +57,7 @@ try:
     print("SYNC_REQ sent")
 
     # Receive SYNC_RESP
-    response, address = client.recvfrom(272)
+    response, address = client.recvfrom(HEADER_SIZE + MAX_PAYLOAD)
     t4 = current_timestamp_us()
 
     if address != server:
