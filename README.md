@@ -127,7 +127,7 @@ The evaluation tooling covers:
 - Configured client clock skew.
 - Delayed/late command delivery.
 
-The historical multi-run evaluation and its acceptance criteria are documented in [Section 6 of the Mini-RFC](CDDAP/mini_rfc.md). Those Windows experiments predate the version 1 header and the later high-resolution scheduling fix, so they remain historical evidence and should not be mixed with the newer version 1 results.
+The historical multi-run evaluation and its acceptance criteria are documented in [Section 6 of the Mini-RFC](CDDAP/mini_rfc.md). Those Windows experiments predate the version 1 header and the later high-resolution scheduling fix, so they remain historical evidence and should not be mixed with the newer version 1 results, which are listed below and in the same section.
 
 **Version 1 baseline verification (earlier single run):** The initial documented baseline used four clients, 50 commands, a 500 ms lead time, and an 8-second synchronization warm-up. After the scheduling fix, it recorded:
 
@@ -153,17 +153,22 @@ Linux experiment support was added using `tc netem`. The repository now includes
 
 The documented Linux profiles are Baseline, Symmetric Delay, High Jitter, Bursty Loss, and Late Packets. On loopback, netem delay affects both directions; for example, `delay 50ms` produces approximately 100 ms RTT. See [NETEM.md](NETEM.md) before running or removing an impairment.
 
-**Latest committed Linux evidence (25 December 2026):**
+**Latest committed Linux evidence (25 December 2026):** five runs per scenario, each with four clients and 50 commands (200 expected confirmations per run). Verdicts come from `CDDAP/analyze.py`.
 
-| Test set | Available result | Interpretation |
-|---|---|---|
-| Baseline | Four complete 50-command runs; each recorded 200/200 client confirmations. A fifth run is partial. | Four complete baseline repetitions are available; the set is not five complete runs. |
-| Initial Linux Bursty Loss setting | Two runs; each completed 48/50 commands and recorded 198/200 confirmations. Measured loss was about 1.2%. | This was lighter than the intended 5% loss and must not be labelled as a 5% test. |
-| Corrected 5% Gilbert-model Bursty Loss | Five runs were recorded, but all are marked partial; confirmed-client totals range from 155 to 188 out of 200 per run. | The corrected loss profile is exercised, but these runs are incomplete and do not constitute a passing five-run evaluation. |
+| Test set | Confirmations | Maximum divergence | Maximum target error | Result |
+|---|---:|---:|---:|---|
+| Baseline | 1000/1000 | 2.27 ms | 4.12 ms | PASS 5/5 |
+| Symmetric Delay | 1000/1000 | 3.33 ms | 5.42 ms | PASS 5/5 |
+| High Jitter | 1000/1000 | 7.21 ms | 5.82 ms | PASS 5/5 |
+| Late Packets | 749/1000 | 26.70 ms | 16.94 ms | PASS 5/5: all 147 late commands were dropped |
+| Bursty Loss, Gilbert model (5.5% measured loss) | 860/1000 | 3.28 ms | 4.18 ms | N/A: no command arrived late, so the late-drop criterion was not exercised |
+| Bursty Loss, initial setting (1.2% measured loss) | 982/1000 | 6.66 ms | 7.72 ms | Lighter than the intended 5% loss; must not be labelled as a 5% test |
+
+All 30 runs sent all 50 commands. In `runs_summary.csv`, the status `partial` means that some confirmations are missing, not that the run stopped early. Missing confirmations are expected in the loss and late-packet scenarios because nothing is retransmitted and late commands are rejected.
 
 The corrected Linux loss profile uses the Gilbert model `loss gemodel 0.53% 10%`, which targets approximately 5% average loss with burst behavior. The earlier `loss 5% 10%` setting measured only about 1.2% loss in the recorded run set. The distinction and the exact commands are documented in [NETEM.md](NETEM.md).
 
-These Linux outputs are preliminary version 1 evidence. Do not combine them with the historical Windows results as if they were one controlled experiment, and do not claim that all five Linux scenarios have five complete passing repetitions. The incomplete loss runs also illustrate that a missing confirmation does not necessarily prove that the client did not execute the command: `ACTION_CONFIRM` is not retransmitted.
+Do not combine these version 1 Linux results with the historical Windows results as if they were one controlled experiment, and do not report Bursty Loss as a pass: its verdict is N/A, and the late-drop rule is covered by Late Packets. The loss runs also illustrate that a missing confirmation does not necessarily prove that the client did not execute the command: `ACTION_CONFIRM` is not retransmitted.
 
 ## Requirements
 
@@ -246,7 +251,7 @@ Important files inside `CDDAP/`:
 - Missing confirmations may indicate that a command or its confirmation was lost.
 - Clock-offset estimates can be biased by asymmetric network delays.
 - The historical Windows experiments were performed on one machine using loopback communication; the newer Linux netem runs also use a local test setup. Multi-computer performance has not been established.
-- Historical impairment results predate protocol version 1 and the scheduling fix. Newer Linux version 1 results are available, but some runs are partial and the corrected 5% burst-loss set is not a complete passing evaluation.
+- Historical impairment results predate protocol version 1 and the scheduling fix. The newer Linux version 1 set has five runs for every scenario, but Bursty Loss is N/A for its late-drop criterion because no packet arrived late; Late Packets covers that criterion.
 - Baseline and impairment results must be interpreted by test set and measured network conditions; do not generalize one scenario's results to all scenarios.
 
 ## Team contributions

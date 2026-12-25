@@ -2,7 +2,7 @@
 
 **Project:** CDDAP (Coordinated Deadline-Driven Action Protocol)
 **Scope:** UDP communication, registration, clock synchronization, coordinated execution, deadline handling, and performance evaluation.
-**Status:** Final submission draft — protocol version 1 implemented; baseline timing verified
+**Status:** Final submission draft — protocol version 1 implemented and evaluated on Linux with `tc netem`
 
 ## 1. Introduction
 
@@ -312,6 +312,9 @@ directly:
 Software: Python 3, Npcap/Wireshark `dumpcap` for captures, Clumsy (WinDivert)
 and `burst_loss.py` (pydivert) for impairments.
 
+The version 1 runs use the same single-machine loopback setup on Ubuntu 26.04.1
+(WSL2, kernel 6.18) with Python 3.14.4, `tc netem` and `tcpdump`.
+
 ### 6.2 Procedure
 
 `run_experiments.py` automates one run:
@@ -319,7 +322,7 @@ and `burst_loss.py` (pydivert) for impairments.
 1. Start `server.py` and four `client.py` processes, and wait until all four
    are registered (INIT/INIT_ACK).
 2. Wait for synchronization warm-up. Historical runs used 3 s by default;
-   the version 1 baseline verification used 8 s to allow the 30-sample
+   the version 1 runs used 8 s to allow the 30-sample
    window (200 ms request interval) to fill under baseline conditions.
 3. Send 50 `EXECUTE_AT` commands, 0.75 s apart, each with
    `target = server_now + lead`. The lead is 500 ms by default. Variable
@@ -341,7 +344,7 @@ client executions). We report min / median / max over the 5 runs. A
 | Baseline | none | none | none |
 | Symmetric Delay | `delay 50ms` | Clumsy Lag 50 ms, inbound + outbound | `tc qdisc add dev lo root netem delay 50ms` |
 | High Jitter | `delay 40ms 20ms` | Clumsy Lag 40 ms + Jitter 80 ms, inbound + outbound | `tc qdisc add dev lo root netem delay 40ms 20ms` |
-| Bursty Loss | `loss 5% burst` | `burst_loss.py`: drops 10 consecutive packets out of every 200 (5 % average) | `tc qdisc add dev lo root netem loss 5% 10%` |
+| Bursty Loss | `loss 5% burst` | `burst_loss.py`: drops 10 consecutive packets out of every 200 (5 % average) | `tc qdisc add dev lo root netem loss gemodel 0.53% 10%` |
 | Clock skew (extra) | none | none; clients started with `--skew-ms 0 37 -25 60` | same |
 | Late packets (extra) | delay + loss | Clumsy Lag 300 + Jitter 80, Drop 5 % turned on after registration; lead 300-500 ms, seed 42 | `netem delay 300ms 80ms loss 5%` |
 
@@ -351,13 +354,17 @@ Clumsy on loopback does not map 1:1 to netem: Lag 50 gave a measured RTT of
 ~150 ms. So the measured RTT (from the clients' sync CSVs) is reported next
 to the settings.
 
+On Linux, `loss gemodel 0.53% 10%` is a Gilbert model with 5 % average loss in
+bursts of 10 packets on average. A first Linux set used `loss 5% 10%`, which
+dropped only 1.2 % (200 of 17,215 packets), so it was replaced.
+
 ### 6.4 Metrics
 
 | Metric | Definition | Source |
 |---|---|---|
 | `execution_divergence_ms` | latest - earliest execution of one command over the 4 clients (complete commands only) | server CSV / client CSV |
 | target-time error | `abs(true execution time - execute_at_us)` per client, true time = `local_time_us - skew` | client execution CSV |
-| `calculated_clock_offset` | NTP offset `((T2-T1)+(T3-T4))/2`, rolling average of 5 in original runs and 30 in later high-jitter runs | client sync CSV |
+| `calculated_clock_offset` | NTP offset `((T2-T1)+(T3-T4))/2`, rolling average of 5 in original runs and 30 in later high-jitter runs and all Linux runs | client sync CSV |
 | `rtt_variance` / jitter | variance of RTT samples (ms²); standard deviation (ms) is reported separately as jitter | client sync CSV |
 | `deadline_miss_count` | EXECUTE_AT received after its target time, dropped and logged `late_command` | client execution CSV |
 | missing confirmations | split into EXECUTE_AT lost / ACTION_CONFIRM lost / late-dropped | server + client CSVs |
@@ -410,8 +417,8 @@ median divergence fell from 12.94 to 5.59 ms, commands with a target error above
 (#48): all four clients executed it 24.9–25.5 ms late together, although it had
 arrived about 350 ms before the deadline, and its divergence was only 0.54 ms.
 This pattern is consistent with a machine-wide scheduling stall, although the cause was not independently established. Under
-the rule that every run must pass, the result is reported as 9/10. Only High
-Jitter was repeated with window 30; all other scenarios used window 5.
+the rule that every run must pass, the result is reported as 9/10. On Windows,
+only High Jitter was repeated with window 30; all other scenarios used window 5.
 
 The verdict uses the true execution time. The server-side value (the
 clients' own estimate of server time) is kept in `runs.csv` for reference.
@@ -445,15 +452,31 @@ lost (ACTION_CONFIRM is not retransmitted).
 | Mean absolute target error | 6.28129 ms | 0.313075 ms |
 | Maximum absolute target error | 14.964 ms | 1.053 ms |
 
-All nine executor unit tests passed after the fix. The latest reported baseline divergence and target error meet the numerical limits. This single run does not replace the historical five-run evaluation or establish compliance across all impairment scenarios; true-time analysis and repeated version 1 runs remain to be verified.
+All nine executor unit tests passed after the fix. The latest reported baseline divergence and target error meet the numerical limits. This single run does not establish compliance across all impairment scenarios; the repeated version 1 runs below do that.
+
+**Version 1 results on Linux (5 runs per scenario):** Produced by `CDDAP/analyze.py` (true execution time) with the 30-sample window. Timing values are in ms, as min / median / max over runs.
+
+| Scenario | Measured RTT median | Median divergence | Max divergence | Max abs. target error | Confirmed | Verdict |
+|---|---|---|---|---|---|---|
+| Baseline | 0.9 | 0.27 / 0.35 / 0.55 | 1.24 / 1.79 / 2.27 | 1.28 / 1.96 / 4.12 | 1000/1000 | PASS 5/5 |
+| Symmetric Delay | 101.0 | 0.31 / 0.46 / 0.67 | 0.75 / 1.96 / 3.33 | 1.68 / 3.09 / 5.42 | 1000/1000 | PASS 5/5 |
+| High Jitter | 81.2 | 2.63 / 2.80 / 3.60 | 4.77 / 6.00 / 7.21 | 3.97 / 5.48 / 5.82 | 1000/1000 | PASS 5/5 |
+| Bursty Loss | 0.9 | 0.29 / 0.45 / 0.60 | 1.02 / 1.20 / 3.28 | 1.49 / 3.03 / 4.18 | 860/1000 | N/A (no late packets) |
+| Late packets (extra) | 591.5 | 7.05 / 9.73 / 11.48 | 17.90 / 24.02 / 26.70 | 14.60 / 14.79 / 16.94 | 749/1000 | PASS 5/5: 147/147 late commands dropped |
+
+In Bursty Loss, netem dropped 919 of 16,622 packets (5.5 %). Of the 140 missing
+confirmations, 92 were lost `EXECUTE_AT` packets and 48 were lost `ACTION_CONFIRM`
+packets of executed commands. The data is in `experiment_runs_linux/` and, for
+Bursty Loss, `experiment_runs_linux_burst5/`. The runs are not a like-for-like
+comparison with Windows: the header, execution timing, delay and jitter differ.
 
 ### 6.7 Limitations of the method
 
 **Loss alone produces no late packets.** Packet loss discards packets; it
 does not delay them, and CDDAP does not retransmit `EXECUTE_AT`. A command
-either arrives on time or never arrives. That is why the five Bursty Loss
-runs are N/A, and why a separate late-packet run (delay + loss, variable lead
-300-500 ms) was needed to exercise the late-drop path.
+either arrives on time or never arrives. That is why the Bursty Loss
+runs are N/A on both platforms, and why separate late-packet runs (delay + loss,
+variable lead 300-500 ms) were needed to exercise the late-drop path.
 
 **Asymmetric delay biases the offset.** The offset formula
 `((T2 - T1) + (T3 - T4)) / 2` assumes equal forward and return delays. If
@@ -478,9 +501,9 @@ max divergence of 1.62 ms and a max true target error of 1.60 ms: PASS.
 The tested fixed offsets, including +60 ms, were corrected to within the reported measurement errors in this run.
 
 **No retransmission of control messages.** `ACTION_CONFIRM` is sent once.
-In Bursty Loss, 40-60 % of the "missing" confirmations belong to commands
-that were in fact executed. Registration (`INIT`) is also sent once, with a
-3 s timeout, so a lost INIT or INIT_ACK stops that client.
+In Bursty Loss, 40-60 % of the "missing" confirmations on Windows, and 48 of 140
+on Linux, belong to commands that were in fact executed. Registration (`INIT`)
+is also sent once, with a 3 s timeout, so a lost INIT or INIT_ACK stops that client.
 
 **Windows impairment tool.** Clumsy on loopback does not map 1:1 to netem.
 Lag 50 gave ~150 ms RTT, so we report measured RTT next to each setting
@@ -502,7 +525,7 @@ physical machines is not included.
 Trace from `experiment_runs_v2/baseline/run_01_20261209_021608/capture.pcap`
 (3598 packets: 4 INIT, 4 INIT_ACK, 4 DATA, 4 DATA_ACK, 1591 SYNC_REQ,
 1591 SYNC_RESP, 200 EXECUTE_AT, 200 ACTION_CONFIRM). Times are relative to
-the first packet. This historical capture predates protocol version 1 and uses the original unversioned header `!QIBBH` (timestamp_us, seq, type, action, payload_len), 16 bytes. The original packet lengths and timestamps below are preserved; the current version 1 header is specified in Section 3.
+the first packet. This historical capture predates protocol version 1 and uses the original unversioned header `!QIBBH` (timestamp_us, seq, type, action, payload_len), 16 bytes. The original packet lengths and timestamps below are preserved; the current version 1 header is specified in Section 3. Version 1 captures (17-byte header) are stored with the first two runs of each scenario in `experiment_runs_linux/` and `experiment_runs_linux_burst5/`.
 
 **1. Registration**
 
@@ -573,11 +596,11 @@ Although CDDAP demonstrated coordinated execution across four UDP clients under 
 
 **Synchronization Window Trade-off:** Increasing the rolling-average window from 5 to 30 samples improved synchronization stability under high jitter. However, a larger window responds more slowly to actual clock-offset changes.
 
-**Single-Machine Testing:** Experiments were conducted on one Windows machine using multiple client processes. Therefore, the results do not fully represent distributed execution across physical machines with independent clocks and clock drift.
+**Single-Machine Testing:** Experiments were conducted on one machine (Windows, and later Linux under WSL2) using multiple client processes. Therefore, the results do not fully represent distributed execution across physical machines with independent clocks and clock drift.
 
-**Network Simulation Limitations:** The experiments used Clumsy and a custom burst-loss script on Windows. These impairment profiles do not perfectly reproduce Linux `netem` behavior or real-world network conditions.
+**Network Simulation Limitations:** The historical experiments used Clumsy and a custom burst-loss script on Windows, which do not perfectly reproduce Linux `netem` behavior. The version 1 experiments used `netem` on loopback, which does not fully represent real-world network conditions.
 
-**Protocol Versioning:** Version 1 is implemented and rejects unsupported versions. Earlier unversioned captures and experiments are historical evidence and are not wire-compatible with version 1. Fresh version 1 captures and repeated impairment tests remain to be verified.
+**Protocol Versioning:** Version 1 is implemented and rejects unsupported versions. Earlier unversioned captures and experiments are historical evidence and are not wire-compatible with version 1. Version 1 captures and repeated impairment tests on Linux are reported in Section 6.6.
 
 ### 8.2 Future Work
 
@@ -587,7 +610,7 @@ Potential improvements include:
 2. **Improved Clock Synchronization:** Investigate minimum-RTT filtering and adaptive offset estimation to reduce sensitivity to network jitter.
 3. **Adaptive Synchronization Window:** Dynamically adjust the smoothing window based on network conditions and clock stability.
 4. **Distributed Hardware Testing:** Evaluate CDDAP across multiple physical machines with independent clocks.
-5. **Cross-Platform Validation:** Repeat automated experiments on Linux using `tc netem` to evaluate reproducibility and compare results with Windows.
+5. **Cross-Platform Validation:** Repeat the version 1 experiments on Windows under matching measured network conditions, so that they can be compared directly with the Linux results.
 
 ## 9. References
 

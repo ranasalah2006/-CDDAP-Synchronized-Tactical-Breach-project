@@ -264,12 +264,13 @@ KNOWN LIMITATIONS
   ACTION_CONFIRM messages.
 - Missing confirmations can mean a command or its confirmation was lost.
 - Clock-offset estimates can be biased by asymmetric network delays.
-- The experiments were performed on one Windows machine; multi-computer
-  performance has not been established.
+- The experiments were performed on one machine (Windows, and later Linux
+  under WSL2); multi-computer performance has not been established.
 - Bursty-loss runs did not exercise late-command rejection; the separate
   delayed-packet experiment was used to test that behavior.
-- High-jitter validation with a 30-sample rolling window passed 9 out of
-  10 runs, not all 10. The documented result must retain this qualification.
+- On Windows, high-jitter validation with a 30-sample rolling window passed
+  9 out of 10 runs, not all 10. The documented result must retain this
+  qualification.
 
 TEAM CONTRIBUTIONS
 ------------------
