@@ -62,8 +62,37 @@ Coordinated execution:
 - The server collects confirmations, detects duplicates, records incomplete
   commands after timeout, and calculates execution divergence.
 
-PERFORMANCE EVALUATION
-----------------------
+PHASE 3 - PROTOCOL VERSIONING AND FINAL EVALUATION
+--------------------------------------------------
+- Added a one-byte protocol version field (current version: 1). The header
+  grew from 16 to 17 bytes, and unsupported versions are rejected.
+- Commands are timed with the monotonic clock time.perf_counter_ns().
+- Final evaluation on Linux with tc netem, five runs per scenario.
+
+Version 1 is not compatible with the earlier unversioned packets. The Windows
+packet captures from Phase 2 use the old 16-byte header.
+
+FINAL RESULTS (VERSION 1, LINUX, TC NETEM)
+------------------------------------------
+Five runs per scenario, four clients, 50 commands per run (1000 expected
+confirmations per scenario). Verdicts come from CDDAP/analyze.py.
+
+- Baseline: PASS 5/5. 1000/1000 confirmed, maximum divergence 2.27 ms.
+- Symmetric delay: PASS 5/5. 1000/1000 confirmed, maximum target error
+  5.42 ms.
+- High jitter: PASS 5/5. 1000/1000 confirmed, maximum target error 5.82 ms.
+- Late packets: PASS 5/5. All 147 late commands were dropped; 749/1000
+  confirmed.
+- Bursty loss (5.5 percent measured loss): N/A, because no command arrived
+  late. 860/1000 confirmed.
+
+Raw data: experiment_runs_linux/ and experiment_runs_linux_burst5/.
+
+EARLIER WINDOWS EVALUATION (PHASE 2)
+------------------------------------
+These runs used the old 16-byte header and must not be mixed with the final
+Linux results above.
+
 The experiment tools automate runs with four clients and one server. A normal
 run sends 50 commands, 0.75 seconds apart, with a default lead time of
 500 ms. Each main scenario was repeated five times. Two runs per scenario
@@ -79,7 +108,7 @@ Test scenarios:
 - Late packets: Clumsy Lag 300 ms plus Jitter 80 ms and 5 percent packet drop,
   with command lead times between 300 and 500 ms.
 
-Main reported results (see CDDAP/mini_rfc.md, Section 6):
+Windows results (see CDDAP/mini_rfc.md, Section 6.4):
 - Baseline: 100 percent completion; PASS in 5/5 runs. Maximum execution
   divergence across runs was 1.95 ms.
 - Symmetric delay: 100 percent completion; PASS in 5/5 runs. Maximum
@@ -100,8 +129,8 @@ Main reported results (see CDDAP/mini_rfc.md, Section 6):
   zero late commands were executed. 17 of 50 commands received complete
   confirmations from all four clients in that run.
 
-The experiment results were collected on one Windows machine using local
-loopback communication. They do not establish performance across multiple
+These Windows results were collected on one machine using local loopback
+communication. They do not establish performance across multiple
 physical computers.
 
 PROTOCOL SPECIFICATION
@@ -109,12 +138,14 @@ PROTOCOL SPECIFICATION
 Transport: UDP
 Server port: 5005
 Maximum registered clients: 4
-Header format: !QIBBH
-Fixed header size: 16 bytes
+Protocol version: 1
+Header format: !BQIBBH
+Fixed header size: 17 bytes
 Maximum payload: 256 bytes
 Byte order: network byte order (big-endian)
 
 Header fields:
+- Version: 1 byte (current value 1)
 - Timestamp: 8 bytes (unsigned 64-bit)
 - Sequence number: 4 bytes (unsigned 32-bit)
 - Message type: 1 byte
@@ -151,7 +182,7 @@ Basic server/client operation:
 Experiment and packet-capture tooling:
 - Windows: Clumsy (WinDivert), Wireshark/Npcap dumpcap, and pydivert for
   the burst-loss helper.
-- Linux reference impairment commands: tc netem.
+- Linux: tc netem and tcpdump, used by netem.sh and run_experiment.sh.
 
 The basic server/client scripts do not require third-party packages.
 Additional experiment tools may require separate installation and suitable
@@ -184,14 +215,11 @@ RUNNING TESTS
 -------------
 From the CDDAP directory:
 
-python -m unittest discover -v
+python -m unittest test_protocol test_sync test_client_sync test_client_executor test_executor_sync test_server_commands test_analyze -v
 
 Main protocol and synchronization tests:
 
 python -m unittest test_client_sync test_protocol test_sync -v
-
-Other test modules cover the server, client executor, synchronization,
-four-client operation, and server command coordination.
 
 Manual synchronization integration scripts (start the server first and run
 the scripts individually):
@@ -203,8 +231,17 @@ python test_sync_manual.py
 
 RUNNING EXPERIMENTS
 -------------------
-The experiment runner is located in the repository root, not inside CDDAP.
-From the repository root, example commands are:
+Final Linux experiments, from the repository root:
+
+sudo ./run_experiment.sh baseline
+sudo ./run_experiment.sh symmetric_delay
+sudo ./run_experiment.sh high_jitter
+sudo ./run_experiment.sh bursty_loss
+sudo ./run_experiment.sh late_packets
+
+Each command applies netem, runs the experiment and removes netem at the end.
+
+The Python runner used for the Windows runs is also in the repository root:
 
 python run_experiments.py --profile baseline --repetitions 1 --commands 50 --lead-ms 500 --output-dir experiment_runs_v2
 
@@ -224,6 +261,8 @@ Repository root:
 - README.txt: plain-text project documentation.
 - .gitignore: excludes generated and local development files.
 - NETEM.md: network impairment setup and experiment commands.
+- netem.sh: applies, shows and removes a Linux netem profile.
+- run_experiment.sh: runs one full Linux scenario.
 - run_experiments.py: automated experiment runner.
 - burst_loss.py: burst packet-loss helper.
 - experiment.py: experiment support.
