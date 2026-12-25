@@ -16,6 +16,7 @@ gives about 100 ms RTT.
 | Symmetric Delay | `sudo tc qdisc add dev lo root netem delay 50ms` | `sudo tc qdisc del dev lo root` |
 | High Jitter | `sudo tc qdisc add dev lo root netem delay 40ms 20ms` | `sudo tc qdisc del dev lo root` |
 | Bursty Loss | `sudo tc qdisc add dev lo root netem loss 5% 10%` | `sudo tc qdisc del dev lo root` |
+| Late Packets (extra) | `sudo tc qdisc add dev lo root netem delay 300ms 80ms loss 5%` | `sudo tc qdisc del dev lo root` |
 
 Check the active profile: `tc qdisc show dev lo`
 
@@ -23,14 +24,38 @@ Bursty loss note: netem has no `burst` keyword. `loss 5% 10%` is 5% random
 loss with 10% correlation (losses cluster). A stricter Gilbert-Elliott
 alternative is `loss gemodel 1% 10% 70% 0.1%`.
 
-Automated (applies, runs 5 x 50 commands, captures pcap for 2 runs, removes):
+The same commands as a script (one profile at a time):
 
 ```
-sudo ./run_experiments.sh baseline
-sudo ./run_experiments.sh symmetric_delay
-sudo ./run_experiments.sh high_jitter
-sudo ./run_experiments.sh bursty_loss
+sudo ./netem.sh apply symmetric_delay   # or high_jitter, bursty_loss, late_packets
+./netem.sh status
+sudo ./netem.sh remove
 ```
+
+Automated experiment (applies netem, runs 5 x 50 commands, captures a pcap for
+2 runs, always removes netem, also on Ctrl+C):
+
+```
+sudo apt install iproute2 tcpdump python3-pandas python3-matplotlib
+sudo ./run_experiment.sh baseline
+sudo ./run_experiment.sh symmetric_delay
+sudo ./run_experiment.sh high_jitter
+sudo ./run_experiment.sh bursty_loss
+sudo ./run_experiment.sh late_packets
+```
+
+Quick check: `sudo REPS=1 COMMANDS=10 ./run_experiment.sh high_jitter`.
+Results go to `experiment_runs_linux/`, separate from the submitted Windows
+runs. Each run folder has a `netem.txt` with the exact command and the qdisc
+counters. Analyse with `python3 CDDAP/analyze.py experiment_runs_linux`.
+
+Notes:
+- `bursty_loss` and `late_packets` start netem after the 4 clients registered,
+  because INIT and DATA are not retransmitted.
+- On loopback tcpdump sees packets after netem, so dropped packets are not in
+  the pcap. The drop count is in `netem.txt`.
+- WSL2 needs kernel 6.6 or newer for netem (`uname -r`); update with
+  `wsl --update` in PowerShell.
 
 ## Windows (what was actually used for the submitted runs)
 
