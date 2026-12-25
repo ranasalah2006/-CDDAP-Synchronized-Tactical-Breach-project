@@ -1,0 +1,6 @@
+profile,run,commands_requested,server_csv_rows,confirmed_rows,missing_rows,expected_csv_rows,run_directory,status
+bursty_loss,1,50,200,148,52,200,/mnt/e/Books/Fall 26/Networks/Project/cddap-netem/experiment_runs_linux/late_packets/bursty_loss/run_01_20261225_181314,partial
+bursty_loss,1,50,200,151,49,200,/mnt/e/Books/Fall 26/Networks/Project/cddap-netem/experiment_runs_linux/late_packets/bursty_loss/run_01_20261225_181449,partial
+bursty_loss,1,50,200,147,53,200,/mnt/e/Books/Fall 26/Networks/Project/cddap-netem/experiment_runs_linux/late_packets/bursty_loss/run_01_20261225_181624,partial
+bursty_loss,1,50,200,146,54,200,/mnt/e/Books/Fall 26/Networks/Project/cddap-netem/experiment_runs_linux/late_packets/bursty_loss/run_01_20261225_181758,partial
+bursty_loss,1,50,200,157,43,200,/mnt/e/Books/Fall 26/Networks/Project/cddap-netem/experiment_runs_linux/late_packets/bursty_loss/run_01_20261225_181932,partial

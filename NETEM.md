@@ -50,6 +50,8 @@ runs. Each run folder has a `netem.txt` with the exact command and the qdisc
 counters. Analyse with `python3 CDDAP/analyze.py experiment_runs_linux`.
 
 Notes:
+- The clients synchronize for 8 s before the first command (`SYNC_WARMUP=8`),
+  so the 30-sample offset window (one sample per 200 ms) is full.
 - `bursty_loss` and `late_packets` start netem after the 4 clients registered,
   because INIT and DATA are not retransmitted.
 - On loopback tcpdump sees packets after netem, so dropped packets are not in

@@ -1,0 +1,5 @@
+scenario,runs,runs_passed,verdict,criterion,divergence_median_min_ms,divergence_median_median_ms,divergence_median_max_ms,divergence_max_over_runs_ms,target_error_max_over_runs_ms,measured_jitter_median_ms,deadline_miss_total
+baseline,5,5,PASS,all clients execute within 5 ms of each other,0.268,0.348,0.545,2.272,4.121,0.64,0
+symmetric_delay,5,5,PASS,execution within +/-15 ms of target,0.309,0.46,0.665,3.33,5.417,0.753,0
+high_jitter,5,5,PASS,execution within +/-25 ms of target,2.628,2.796,3.597,7.208,5.82,16.305,0
+bursty_loss,5,0,N/A,late packets identified and dropped,0.347,0.56,0.672,6.656,7.716,0.639,0

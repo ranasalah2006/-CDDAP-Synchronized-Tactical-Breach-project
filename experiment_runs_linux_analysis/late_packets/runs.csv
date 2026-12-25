@@ -1,0 +1,6 @@
+run,scenario,clients,commands,incomplete_commands,divergence_min_ms,divergence_median_ms,divergence_p95_ms,divergence_max_ms,target_error_median_ms,target_error_max_ms,measured_jitter_ms,deadline_miss_count,late_packets,late_dropped,server_csv,server_commands,server_missing_confirmations,server_divergence_median_ms,server_divergence_max_ms,server_target_error_max_ms,verdict,reason,notes
+bursty_loss/run_01_20261225_181314,bursty_loss,4,50,23,0.039,9.734,21.974,24.228,8.253,14.598,63.267,27,27,27,yes,50,52,1.59,5.053,4.86,PASS,27/27 late packets dropped and logged,
+bursty_loss/run_01_20261225_181449,bursty_loss,4,50,23,0.341,7.05,18.515,19.989,6.886,14.691,64.242,33,33,33,yes,50,49,1.23,3.983,10.134,PASS,33/33 late packets dropped and logged,
+bursty_loss/run_01_20261225_181624,bursty_loss,4,50,30,0.14,8.194,18.588,24.019,6.123,14.792,61.893,33,33,33,yes,50,53,2.463,6.867,5.457,PASS,33/33 late packets dropped and logged,
+bursty_loss/run_01_20261225_181758,bursty_loss,4,50,25,0.059,10.48,20.421,26.703,8.449,16.144,64.284,30,30,30,yes,50,54,1.858,9.064,5.939,PASS,30/30 late packets dropped and logged,
+bursty_loss/run_01_20261225_181932,bursty_loss,4,50,19,0.258,11.482,17.584,17.899,7.9,16.936,65.783,24,24,24,yes,50,43,0.982,10.351,10.363,PASS,24/24 late packets dropped and logged,

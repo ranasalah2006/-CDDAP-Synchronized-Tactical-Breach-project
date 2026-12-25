@@ -1,0 +1,7 @@
+scenario: symmetric_delay
+kernel:   6.18.58.1-microsoft-standard-WSL2
+command:  python3 -u run_experiments.py --profile symmetric_delay --repetitions 1 --commands 50 --lead-ms 500 --sync-warmup 8 --seed 43 --output-dir experiment_runs_linux --impairment-ready
+netem:    applied before the server started
+qdisc netem 8002: root refcnt 2 limit 1000 delay 50ms seed 4651344227213826257
+ Sent 269250 bytes 3810 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0

@@ -13,7 +13,10 @@
 #
 # Settings:  sudo REPS=1 COMMANDS=10 ./run_experiment.sh baseline
 #   REPS=5  COMMANDS=50  LEAD_MS=500  PCAP_RUNS=2  IFACE=lo  PYTHON=python3
-#   OUT_DIR=experiment_runs_linux
+#   SYNC_WARMUP=8  OUT_DIR=experiment_runs_linux
+#
+# SYNC_WARMUP=8: the clock offset is averaged over 30 samples, one per 200 ms,
+# so the window needs 6 s to fill before the first command.
 #
 # bursty_loss and late_packets: netem starts after the 4 clients registered,
 # because INIT and DATA are not retransmitted and a lost one stops the client.
@@ -25,6 +28,7 @@ export IFACE="${IFACE:-lo}"
 REPS="${REPS:-5}"
 COMMANDS="${COMMANDS:-50}"
 PCAP_RUNS="${PCAP_RUNS:-2}"
+SYNC_WARMUP="${SYNC_WARMUP:-8}"
 PYTHON="${PYTHON:-python3}"
 OUT_DIR="${OUT_DIR:-experiment_runs_linux}"
 
@@ -125,7 +129,7 @@ for ((i = 1; i <= REPS; i++)); do
   fi
 
   CMD=("$PYTHON" -u run_experiments.py --profile "$PROFILE" --repetitions 1
-       --commands "$COMMANDS" "${LEAD[@]}" --seed "$((41 + i))" --output-dir "$OUT_DIR")
+       --commands "$COMMANDS" "${LEAD[@]}" --sync-warmup "$SYNC_WARMUP" --seed "$((41 + i))" --output-dir "$OUT_DIR")
   [[ "$PROFILE" == baseline ]] || CMD+=(--impairment-ready)
   (( ! AFTER_REGISTER )) || CMD+=(--pause-before-commands)
 

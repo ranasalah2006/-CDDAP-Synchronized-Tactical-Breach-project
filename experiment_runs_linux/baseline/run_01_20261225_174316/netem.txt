@@ -1,0 +1,7 @@
+scenario: baseline
+kernel:   6.18.58.1-microsoft-standard-WSL2
+command:  python3 -u run_experiments.py --profile baseline --repetitions 1 --commands 50 --lead-ms 500 --sync-warmup 8 --seed 43 --output-dir experiment_runs_linux
+netem:    not applied by this script
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0

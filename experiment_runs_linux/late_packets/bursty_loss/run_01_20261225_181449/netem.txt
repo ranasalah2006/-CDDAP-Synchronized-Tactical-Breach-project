@@ -1,0 +1,7 @@
+scenario: late_packets
+kernel:   6.18.58.1-microsoft-standard-WSL2
+command:  python3 -u run_experiments.py --profile bursty_loss --repetitions 1 --commands 50 --lead-ms 300 --lead-ms-max 500 --sync-warmup 8 --seed 43 --output-dir experiment_runs_linux/late_packets --impairment-ready --pause-before-commands
+netem:    applied after client registration
+qdisc netem 8011: root refcnt 2 limit 1000 delay 300ms  80ms loss 5% seed 2615737781060188987
+ Sent 226488 bytes 3214 pkt (dropped 183, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
