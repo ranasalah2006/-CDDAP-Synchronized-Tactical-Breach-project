@@ -127,9 +127,9 @@ The evaluation tooling covers:
 - Configured client clock skew.
 - Delayed/late command delivery.
 
-The historical multi-run evaluation and its acceptance criteria are documented in [Section 6 of the Mini-RFC](CDDAP/mini_rfc.md). Those historical experiments predate the version 1 header and the later high-resolution scheduling fix, so their results are not a substitute for repeated version 1 impairment testing.
+The historical multi-run evaluation and its acceptance criteria are documented in [Section 6 of the Mini-RFC](CDDAP/mini_rfc.md). Those Windows experiments predate the version 1 header and the later high-resolution scheduling fix, so they remain historical evidence and should not be mixed with the newer version 1 results.
 
-**Version 1 baseline verification:** The latest documented single baseline run used four clients, 50 commands, a 500 ms lead time, and an 8-second synchronization warm-up. After the scheduling fix, it recorded:
+**Version 1 baseline verification (earlier single run):** The initial documented baseline used four clients, 50 commands, a 500 ms lead time, and an 8-second synchronization warm-up. After the scheduling fix, it recorded:
 
 | Metric | Result |
 |---|---:|
@@ -140,7 +140,30 @@ The historical multi-run evaluation and its acceptance criteria are documented i
 | Mean absolute target error | 0.313075 ms |
 | Maximum absolute target error | 1.053 ms |
 
-All nine client-executor unit tests passed after the scheduling fix. This is one baseline run using reported estimated-server execution timestamps; it does **not** replace the historical five-run evaluation, independently verify true-time measurements, or establish performance under every impairment scenario. Fresh repeated version 1 impairment tests and captures remain to be verified.
+All nine client-executor unit tests passed after the scheduling fix. This was one baseline run using reported estimated-server execution timestamps; it does not independently verify true-time measurements or establish performance under every impairment scenario.
+
+### Linux network-emulation support and latest results
+
+Linux experiment support was added using `tc netem`. The repository now includes:
+
+- `netem.sh`: apply, inspect, and remove an impairment profile.
+- `run_experiment.sh`: run an experiment, save logs/results, capture packets for selected runs, and remove the impairment when the run exits.
+- `NETEM.md`: setup instructions, exact profiles, measured-loss notes, and Windows/Linux comparison.
+- `experiment_runs_linux/` and `experiment_runs_linux_burst5/`: version 1 Linux experiment outputs, CSV summaries, and packet captures.
+
+The documented Linux profiles are Baseline, Symmetric Delay, High Jitter, Bursty Loss, and Late Packets. On loopback, netem delay affects both directions; for example, `delay 50ms` produces approximately 100 ms RTT. See [NETEM.md](NETEM.md) before running or removing an impairment.
+
+**Latest committed Linux evidence (25 December 2026):**
+
+| Test set | Available result | Interpretation |
+|---|---|---|
+| Baseline | Four complete 50-command runs; each recorded 200/200 client confirmations. A fifth run is partial. | Four complete baseline repetitions are available; the set is not five complete runs. |
+| Initial Linux Bursty Loss setting | Two runs; each completed 48/50 commands and recorded 198/200 confirmations. Measured loss was about 1.2%. | This was lighter than the intended 5% loss and must not be labelled as a 5% test. |
+| Corrected 5% Gilbert-model Bursty Loss | Five runs were recorded, but all are marked partial; confirmed-client totals range from 155 to 188 out of 200 per run. | The corrected loss profile is exercised, but these runs are incomplete and do not constitute a passing five-run evaluation. |
+
+The corrected Linux loss profile uses the Gilbert model `loss gemodel 0.53% 10%`, which targets approximately 5% average loss with burst behavior. The earlier `loss 5% 10%` setting measured only about 1.2% loss in the recorded run set. The distinction and the exact commands are documented in [NETEM.md](NETEM.md).
+
+These Linux outputs are preliminary version 1 evidence. Do not combine them with the historical Windows results as if they were one controlled experiment, and do not claim that all five Linux scenarios have five complete passing repetitions. The incomplete loss runs also illustrate that a missing confirmation does not necessarily prove that the client did not execute the command: `ACTION_CONFIRM` is not retransmitted.
 
 ## Requirements
 
@@ -187,7 +210,8 @@ Impairment scenarios require their corresponding tools and setup. See [NETEM.md]
 - `README.md`: main project overview and getting-started guide.
 - `README.txt`: plain-text project documentation.
 - `.gitignore`: excludes generated and local development files.
-- `NETEM.md`: network impairment setup and experiment instructions.
+- `NETEM.md`: Windows and Linux network impairment setup, exact `tc netem` profiles, and experiment instructions.
+- `netem.sh` and `run_experiment.sh`: Linux impairment management and automated experiment runner.
 - `run_experiments.py`: automated experiment runner.
 - `burst_loss.py`: burst packet-loss helper.
 - `experiment.py`: experiment support.
@@ -221,9 +245,9 @@ Important files inside `CDDAP/`:
 - The protocol does not automatically retransmit lost `EXECUTE_AT` commands or `ACTION_CONFIRM` messages.
 - Missing confirmations may indicate that a command or its confirmation was lost.
 - Clock-offset estimates can be biased by asymmetric network delays.
-- The documented experiments were performed on one Windows machine using loopback communication; multi-computer performance has not been established.
-- Historical impairment results predate protocol version 1 and the scheduling fix. Repeated version 1 impairment testing and fresh packet captures remain outstanding.
-- The version 1 baseline result is a single run and should not be generalized to all scenarios.
+- The historical Windows experiments were performed on one machine using loopback communication; the newer Linux netem runs also use a local test setup. Multi-computer performance has not been established.
+- Historical impairment results predate protocol version 1 and the scheduling fix. Newer Linux version 1 results are available, but some runs are partial and the corrected 5% burst-loss set is not a complete passing evaluation.
+- Baseline and impairment results must be interpreted by test set and measured network conditions; do not generalize one scenario's results to all scenarios.
 
 ## Team contributions
 
