@@ -116,7 +116,7 @@ class ClientExecutor:
             )
 
             monotonic_deadline_ns = (
-                time.monotonic_ns() + remaining_us * 1000
+                time.perf_counter_ns() + remaining_us * 1000
             )
 
             heapq.heappush(
@@ -157,7 +157,7 @@ class ClientExecutor:
 
                 remaining_ns = (
                     monotonic_deadline_ns -
-                    time.monotonic_ns()
+                    time.perf_counter_ns()
                 )
 
                 if remaining_ns > 20_000_000:

@@ -388,7 +388,7 @@ class TestClientExecutor(unittest.TestCase):
 
         self.sock.sendto.side_effect = (
             lambda *args: execution_times.append(
-                time.monotonic_ns()
+                time.perf_counter_ns()
             )
         )
 
